@@ -49,6 +49,9 @@ private:
     void updateUIState();
     void startDeviceDiscovery();
     
+    // UI Components - Core
+    QTabWidget* tab_widget_;
+    
     // UI Components - Simple Tab
     QPushButton* select_file_button_;
     QLabel* selected_file_label_;
@@ -64,7 +67,6 @@ private:
     QTextEdit* protocol_log_text_;
     
     // Core Components
-    QTabWidget* tab_widget_;
     std::unique_ptr<ProtocolClient> protocol_client_;
     std::unique_ptr<QThread> worker_thread_;
     

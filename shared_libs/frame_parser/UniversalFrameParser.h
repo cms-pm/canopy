@@ -35,7 +35,7 @@ enum class FrameParserState {
     COMPLETE = 8
 };
 
-struct ProtocolError {
+struct FrameError {
     enum Type {
         TIMEOUT,
         CRC_MISMATCH, 
@@ -47,7 +47,7 @@ struct ProtocolError {
     Type type;
     QString message;
     
-    ProtocolError(Type t, const QString& msg) : type(t), message(msg) {}
+    FrameError(Type t, const QString& msg) : type(t), message(msg) {}
 };
 
 struct ParseResult {
@@ -112,7 +112,7 @@ public:
      * 
      * @return ParseResult on success, ProtocolError on failure
      */
-    std::expected<ParseResult, ProtocolError> parseFrame();
+    std::expected<ParseResult, FrameError> parseFrame();
     
     /**
      * Parse frame with automatic retry logic.
@@ -120,7 +120,7 @@ public:
      * @param max_attempts Maximum retry attempts
      * @return ParseResult on success, ProtocolError on failure
      */
-    std::expected<ParseResult, ProtocolError> parseFrameWithRetry(int max_attempts = 3);
+    std::expected<ParseResult, FrameError> parseFrameWithRetry(int max_attempts = 3);
     
     /**
      * Check if serial connection is open and ready.
@@ -151,7 +151,7 @@ signals:
      * 
      * @param error Error details
      */
-    void parseError(const ProtocolError& error);
+    void parseError(const FrameError& error);
 
 private slots:
     void onReadyRead();
@@ -160,7 +160,7 @@ private slots:
 private:
     std::optional<std::vector<uint8_t>> readWithTimeout(size_t num_bytes);
     bool findFrameStart(std::vector<uint8_t>& discarded_bytes);
-    std::expected<ParseResult, ProtocolError> parseFrameInternal();
+    std::expected<ParseResult, FrameError> parseFrameInternal();
 };
 
 /**
@@ -170,7 +170,7 @@ private:
  * @param timeout_ms Read timeout
  * @return Frame parser on success, error on failure
  */
-std::expected<std::unique_ptr<UniversalFrameParser>, ProtocolError> 
+std::expected<std::unique_ptr<UniversalFrameParser>, FrameError> 
 createFrameParser(const QString& device_path, uint32_t timeout_ms = 1000);
 
 } // namespace canopy

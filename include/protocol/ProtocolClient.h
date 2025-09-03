@@ -6,6 +6,8 @@
 #include <expected>
 #include <vector>
 #include <memory>
+#include <chrono>
+#include <atomic>
 
 namespace canopy {
 

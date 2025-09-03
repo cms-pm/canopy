@@ -5,8 +5,8 @@ project(Canopy
     DESCRIPTION "CockpitVM Bytecode Uploader GUI"
     LANGUAGES CXX)
 
-# C++20 required for std::expected and modern RAII patterns
-set(CMAKE_CXX_STANDARD 20)
+# C++23 required for std::expected and modern RAII patterns
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Find Qt6 components
@@ -34,9 +34,9 @@ include_directories(${ORACLE_LIB_DIR})
 set(SOURCES
     src/main/main.cpp
     src/gui/MainWindow.cpp
-    src/gui/MainWindow.ui
     src/protocol/ProtocolClient.cpp
     src/protocol/SerialConnection.cpp
+    src/protocol/UniversalFrameParser.cpp
     src/hardware/DeviceDiscovery.cpp
 )
 
@@ -82,4 +82,4 @@ install(TARGETS canopy
 
 # Testing support
 enable_testing()
-add_subdirectory(tests)
+# add_subdirectory(tests)  # TODO: Create tests/CMakeLists.txt

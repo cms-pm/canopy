@@ -1,113 +1,85 @@
 #pragma once
 
 #include <QObject>
-#include <QString>
-#include <QStringList>
+#include <QTimer>
 #include <QSerialPortInfo>
+#include <QString>
 #include <vector>
+#include <memory>
 #include <expected>
 
 namespace canopy {
 
 struct DeviceInfo {
-    QString port_name;           // e.g., "/dev/ttyUSB0"
-    QString description;         // Human-readable description
-    QString version_string;      // CockpitVM version from handshake
-    bool is_cockpit_device;      // Confirmed CockpitVM device
-};
-
-struct DiscoveryError {
-    QString message;
-    QString recovery_suggestion;
+    QString device_path;
+    QString description;
+    QString manufacturer;
+    QString serial_number;
+    QString version;
+    uint16_t vendor_id = 0;
+    uint16_t product_id = 0;
+    bool is_bootloader_mode = false;
 };
 
 /**
- * Hardware discovery service for CockpitVM devices.
+ * Device discovery service for CockpitVM hardware detection.
  * 
- * Scans available serial ports and identifies CockpitVM devices
- * through handshake protocol. Provides async discovery with
- * progress reporting.
+ * Provides automatic scanning and identification of CockpitVM devices
+ * using serial port enumeration and protocol handshake verification.
  */
 class DeviceDiscovery : public QObject {
     Q_OBJECT
 
 public:
     explicit DeviceDiscovery(QObject* parent = nullptr);
-    ~DeviceDiscovery() = default;
+    ~DeviceDiscovery();
 
     /**
-     * Start asynchronous device discovery scan.
-     * 
-     * Emits deviceDiscovered signals as devices are found,
-     * followed by discoveryComplete when scan finishes.
+     * Start automatic device discovery scanning.
      */
     void startDiscovery();
     
     /**
-     * Cancel ongoing discovery operation.
+     * Stop automatic device discovery scanning.
      */
-    void cancelDiscovery();
+    void stopDiscovery();
     
     /**
-     * Get list of available serial ports (without CockpitVM identification).
-     * 
-     * @return List of available port names
+     * Get list of currently discovered devices.
      */
-    static QStringList getAvailableSerialPorts();
+    std::vector<DeviceInfo> getDiscoveredDevices() const;
     
     /**
-     * Test if specific device is CockpitVM device.
+     * Identify a specific device by path.
      * 
-     * @param port_name Serial port to test
-     * @return DeviceInfo on success, DiscoveryError on failure
+     * @param device_path Serial device path to identify
+     * @return DeviceInfo on success, error message on failure
      */
-    std::expected<DeviceInfo, DiscoveryError> identifyDevice(const QString& port_name);
+    std::expected<DeviceInfo, QString> identifyDevice(const QString& device_path);
 
 signals:
     /**
-     * Emitted when discovery scan starts.
-     * 
-     * @param port_count Number of ports to scan
+     * Emitted when a new CockpitVM device is discovered.
      */
-    void discoveryStarted(int port_count);
+    void deviceDiscovered(const DeviceInfo& device);
     
     /**
-     * Emitted for each port scanned during discovery.
-     * 
-     * @param port_name Current port being scanned
-     * @param index Current port index (0-based)
-     * @param total Total ports to scan
+     * Emitted when a previously discovered device is removed.
      */
-    void discoveryProgress(const QString& port_name, int index, int total);
-    
-    /**
-     * Emitted when CockpitVM device is discovered.
-     * 
-     * @param device_info Device information including version
-     */
-    void deviceDiscovered(const DeviceInfo& device_info);
-    
-    /**
-     * Emitted when discovery scan completes.
-     * 
-     * @param devices_found Number of CockpitVM devices found
-     * @param total_scanned Number of ports scanned
-     */
-    void discoveryComplete(int devices_found, int total_scanned);
-    
-    /**
-     * Emitted when discovery encounters an error.
-     * 
-     * @param error Error details
-     */
-    void discoveryError(const DiscoveryError& error);
+    void deviceRemoved(const DeviceInfo& device);
+
+private slots:
+    void performScan();
 
 private:
-    void performDiscovery();
-    std::expected<QString, DiscoveryError> performHandshake(const QString& port_name);
+    bool isCockpitVMDevice(const QSerialPortInfo& port_info);
+    QString identifyDeviceVersion(const QString& device_path);
+    bool checkBootloaderMode(const QString& device_path);
     
-    std::atomic<bool> cancel_requested_{false};
-    QStringList ports_to_scan_;
+    std::unique_ptr<QTimer> scan_timer_;
+    std::vector<DeviceInfo> discovered_devices_;
+    bool discovery_active_;
+
 };
 
 } // namespace canopy
