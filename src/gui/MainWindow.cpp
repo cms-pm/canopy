@@ -337,6 +337,9 @@ void MainWindow::setupAdvancedTab() {
         // Set UI elements for bytecode pane
         bytecode_pane_->setUIElements(ui_->bytecodeTreeWidget, ui_->bytecodeMetadataLabel, ui_->bytecodeInstructionsLabel);
         
+        // Set UI elements for protocol inspector pane
+        protocol_pane_->setUIElements(ui_->protocolTreeWidget, ui_->protocolDetailsTextEdit, ui_->protocolSessionLabel);
+        
         // Connect device info pane signals
         connect(device_pane_, &DeviceInformationPane::queryRequested,
                 this, &MainWindow::onDeviceInfoQueryRequested);
@@ -424,68 +427,84 @@ void MainWindow::onDeviceInfoQueryRequested(const QString& port) {
 
 std::vector<RawFrame> MainWindow::createMockProtocolFrames(const QString& /* device_path */, size_t data_size) {
     std::vector<RawFrame> frames;
-    QString timestamp = QTime::currentTime().toString("hh:mm:ss.zzz");
+    QString base_time = QTime::currentTime().toString("hh:mm:ss");
+    uint8_t seq = 1;
     
-    // Handshake frame
-    RawFrame handshake;
-    handshake.data = {0x01, 0x48, 0x45, 0x4C, 0x4C, 0x4F}; // "HELLO"
-    handshake.timestamp = timestamp;
-    handshake.direction = "TX";
-    frames.push_back(handshake);
+    // CockpitVM Protocol Session: [CMD][LEN][SEQ][FLAGS]
     
+    // 1. Handshake Request: HOST -> DEVICE
+    RawFrame handshake_req;
+    handshake_req.data = {0x01, 0x08, seq++, 0x00, 'C','o','c','k','p','i','t','V'}; // CMD=HANDSHAKE, LEN=8, SEQ=1, FLAGS=0
+    handshake_req.timestamp = QString("%1.001").arg(base_time);
+    handshake_req.direction = "TX";
+    frames.push_back(handshake_req);
+    
+    // 2. Handshake ACK: DEVICE -> HOST  
     RawFrame handshake_ack;
-    handshake_ack.data = {0x01, 0x4F, 0x4B}; // "OK"
-    handshake_ack.timestamp = timestamp;
+    handshake_ack.data = {0x01, 0x04, seq++, 0x80, 0x04, 0x06, 0x03, 0x00}; // CMD=HANDSHAKE, LEN=4, SEQ=2, FLAGS=ACK
+    handshake_ack.timestamp = QString("%1.095").arg(base_time);
     handshake_ack.direction = "RX";
     frames.push_back(handshake_ack);
     
-    // Prepare frame
-    RawFrame prepare;
-    prepare.data = {0x02};
+    // 3. Prepare Upload: HOST -> DEVICE
+    RawFrame prepare_req;
     uint32_t size = static_cast<uint32_t>(data_size);
-    prepare.data.push_back((size >> 24) & 0xFF);
-    prepare.data.push_back((size >> 16) & 0xFF);
-    prepare.data.push_back((size >> 8) & 0xFF);
-    prepare.data.push_back(size & 0xFF);
-    prepare.timestamp = timestamp;
-    prepare.direction = "TX";
-    frames.push_back(prepare);
+    prepare_req.data = {0x02, 0x04, seq++, 0x00, 
+                       static_cast<uint8_t>(size & 0xFF), 
+                       static_cast<uint8_t>((size >> 8) & 0xFF),
+                       static_cast<uint8_t>((size >> 16) & 0xFF), 
+                       static_cast<uint8_t>((size >> 24) & 0xFF)};
+    prepare_req.timestamp = QString("%1.120").arg(base_time);
+    prepare_req.direction = "TX";
+    frames.push_back(prepare_req);
     
+    // 4. Prepare ACK: DEVICE -> HOST
     RawFrame prepare_ack;
-    prepare_ack.data = {0x02, 0x52, 0x45, 0x41, 0x44, 0x59}; // "READY"
-    prepare_ack.timestamp = timestamp;
+    prepare_ack.data = {0x02, 0x02, seq++, 0x80, 0x01, 0x00}; // Ready, buffer size OK
+    prepare_ack.timestamp = QString("%1.145").arg(base_time);
     prepare_ack.direction = "RX";
     frames.push_back(prepare_ack);
     
-    // Transfer frames (simplified - just a few examples)
-    for (int i = 0; i < 3; ++i) {
+    // 5. Data Transfer Frames
+    int num_blocks = qMin(5, (int)(data_size / 64) + 1);
+    for (int i = 0; i < num_blocks; ++i) {
+        // Transfer Data: HOST -> DEVICE
         RawFrame transfer;
-        transfer.data = {0x03, static_cast<uint8_t>(i)};
-        // Add some mock data
-        for (int j = 0; j < 32; ++j) {
-            transfer.data.push_back(static_cast<uint8_t>(j + i * 32));
+        transfer.data = {0x03, 0x42, seq++, 0x00}; // CMD=TRANSFER, LEN=66 (64 data + 2 block_id), SEQ=n, FLAGS=0
+        transfer.data.push_back(i & 0xFF);         // Block ID low
+        transfer.data.push_back((i >> 8) & 0xFF);  // Block ID high
+        // Add 64 bytes of mock data
+        for (int j = 0; j < 64; ++j) {
+            transfer.data.push_back(static_cast<uint8_t>((i * 64 + j) % 256));
         }
-        transfer.timestamp = timestamp;
+        transfer.timestamp = QString("%1.%2").arg(base_time).arg(200 + i * 50, 3, 10, QChar('0'));
         transfer.direction = "TX";
         frames.push_back(transfer);
         
+        // Transfer ACK: DEVICE -> HOST
         RawFrame transfer_ack;
-        transfer_ack.data = {0x03, 0x41, 0x43, 0x4B}; // "ACK"
-        transfer_ack.timestamp = timestamp;
+        transfer_ack.data = {0x03, 0x02, seq++, 0x80, 0x01, static_cast<uint8_t>(i)}; // ACK with block number
+        transfer_ack.timestamp = QString("%1.%2").arg(base_time).arg(220 + i * 50, 3, 10, QChar('0'));
         transfer_ack.direction = "RX";
         frames.push_back(transfer_ack);
     }
     
-    // Verify frame
-    RawFrame verify;
-    verify.data = {0x04, 0x56, 0x45, 0x52, 0x49, 0x46, 0x59}; // "VERIFY"
-    verify.timestamp = timestamp;
-    verify.direction = "TX";
-    frames.push_back(verify);
+    // 6. Verify Request: HOST -> DEVICE
+    RawFrame verify_req;
+    uint32_t checksum = 0x12345678; // Mock checksum
+    verify_req.data = {0x04, 0x04, seq++, 0x00,
+                       static_cast<uint8_t>(checksum & 0xFF),
+                       static_cast<uint8_t>((checksum >> 8) & 0xFF),
+                       static_cast<uint8_t>((checksum >> 16) & 0xFF),
+                       static_cast<uint8_t>((checksum >> 24) & 0xFF)};
+    verify_req.timestamp = QString("%1.%2").arg(base_time).arg(700, 3, 10, QChar('0'));
+    verify_req.direction = "TX";
+    frames.push_back(verify_req);
     
+    // 7. Verify Success: DEVICE -> HOST
     RawFrame verify_ack;
-    verify_ack.data = {0x04, 0x4F, 0x4B}; // "OK"
-    verify_ack.timestamp = timestamp;
+    verify_ack.data = {0x04, 0x01, seq++, 0x90, 0x00}; // SUCCESS + FINAL flags
+    verify_ack.timestamp = QString("%1.850").arg(base_time);
     verify_ack.direction = "RX";
     frames.push_back(verify_ack);
     

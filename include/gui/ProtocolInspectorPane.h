@@ -30,6 +30,7 @@ public:
     explicit ProtocolInspectorPane(QWidget* parent = nullptr);
     ~ProtocolInspectorPane() = default;
 
+    void setUIElements(QTreeWidget* tree, QTextEdit* details_text, QLabel* session_label);
     void displayProtocolSession(const std::vector<RawFrame>& frames);
     void clearSession();
 
@@ -41,6 +42,7 @@ private:
     void addFrameToTree(const ParsedFrame& frame, int frame_number);
     ParsedFrame parseRawFrame(const RawFrame& raw_frame, int frame_number);
     QString formatFrameDetails(const ParsedFrame& frame);
+    QString getErrorDescription(uint8_t error_code);
 
 private:
     QTreeWidget* protocol_tree_;
