@@ -16,6 +16,10 @@ class QFileDialog;
 namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
 
+#include "gui/BytecodeAnalysisPane.h"
+#include "gui/ProtocolInspectorPane.h"
+#include "gui/DeviceInformationPane.h"
+
 namespace canopy {
 
 class ProtocolClient;
@@ -40,11 +44,15 @@ private slots:
     void onRefreshDevicesClicked();
     void onUploadClicked();
     void onCancelUploadClicked();
+    void onDeviceSelectionChanged();
     
     // Protocol worker signals
     void onUploadProgress(int percentage, const QString& stage);
     void onUploadComplete(bool success, const QString& message);
     void onDeviceDiscovered(const DeviceInfo& device);
+    
+    // Advanced tab signals
+    void onDeviceInfoQueryRequested(const QString& port);
 
 private:
     void setupUI();
@@ -53,6 +61,16 @@ private:
     void finalizeDeviceDiscovery();
     void performUpload(const QString& device_path, const std::vector<uint8_t>& bytecode_data);
     
+    // Advanced tab management
+    void setupAdvancedTab();
+    void updateAdvancedTabAccess(bool upload_in_progress);
+    void populateBytecodeAnalysis(const QString& filepath);
+    void populateProtocolInspector(const std::vector<RawFrame>& frames);
+    void populateDeviceInformation(const QString& port);
+    
+    // Helper methods
+    std::vector<RawFrame> createMockProtocolFrames(const QString& device_path, size_t data_size);
+    
     // UI Form
     Ui::MainWindow* ui_;
     
@@ -60,6 +78,11 @@ private:
     std::unique_ptr<ProtocolClient> protocol_client_;
     std::unique_ptr<DeviceDiscovery> device_discovery_;
     std::unique_ptr<QThread> worker_thread_;
+    
+    // Advanced tab panes
+    BytecodeAnalysisPane* bytecode_pane_;
+    ProtocolInspectorPane* protocol_pane_;
+    DeviceInformationPane* device_pane_;
     
     // State
     QString selected_file_path_;

@@ -38,6 +38,9 @@ include_directories(${ORACLE_LIB_DIR})
 set(SOURCES
     src/main/main.cpp
     src/gui/MainWindow.cpp
+    src/gui/BytecodeAnalysisPane.cpp
+    src/gui/ProtocolInspectorPane.cpp
+    src/gui/DeviceInformationPane.cpp
     src/protocol/ProtocolClient.cpp
     src/protocol/SerialConnection.cpp
     src/protocol/UniversalFrameParser.cpp
@@ -50,6 +53,9 @@ set(SOURCES
 # Header files
 set(HEADERS
     include/gui/MainWindow.h
+    include/gui/BytecodeAnalysisPane.h
+    include/gui/ProtocolInspectorPane.h
+    include/gui/DeviceInformationPane.h
     include/protocol/ProtocolClient.h
     include/protocol/SerialConnection.h
     include/hardware/DeviceDiscovery.h

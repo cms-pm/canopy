@@ -446,14 +446,408 @@ QScrollBar:vertical {
         <string>&amp;Advanced</string>
        </attribute>
        <layout class="QVBoxLayout" name="advancedTabLayout">
+        <property name="spacing">
+         <number>8</number>
+        </property>
+        <property name="leftMargin">
+         <number>8</number>
+        </property>
+        <property name="topMargin">
+         <number>8</number>
+        </property>
+        <property name="rightMargin">
+         <number>8</number>
+        </property>
+        <property name="bottomMargin">
+         <number>8</number>
+        </property>
         <item>
-         <widget class="QLabel" name="advancedLabel">
-          <property name="text">
-           <string>Advanced features coming in CANOPY-4...</string>
+         <widget class="QSplitter" name="advancedSplitter">
+          <property name="orientation">
+           <enum>Qt::Horizontal</enum>
           </property>
-          <property name="alignment">
-           <set>Qt::AlignCenter</set>
+          <property name="styleSheet">
+           <string>QSplitter::handle {
+    background-color: #555;
+    width: 3px;
+}
+QSplitter::handle:hover {
+    background-color: #777;
+}</string>
           </property>
+          <widget class="QGroupBox" name="bytecodeGroupBox">
+           <property name="title">
+            <string>Bytecode Analysis</string>
+           </property>
+           <property name="styleSheet">
+            <string>QGroupBox {
+    font-weight: bold;
+    border: 2px solid #555;
+    border-radius: 8px;
+    margin-top: 1ex;
+    padding-top: 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px 0 5px;
+}</string>
+           </property>
+           <layout class="QVBoxLayout" name="bytecodeLayout">
+            <property name="spacing">
+             <number>8</number>
+            </property>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <item>
+             <widget class="QLabel" name="bytecodeMetadataLabel">
+              <property name="text">
+               <string>File: Not selected</string>
+              </property>
+              <property name="styleSheet">
+               <string>QLabel {
+    color: #888;
+    font-size: 11px;
+    padding: 4px;
+}</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QTreeWidget" name="bytecodeTreeWidget">
+              <property name="enabled">
+               <bool>false</bool>
+              </property>
+              <property name="styleSheet">
+               <string>QTreeWidget {
+    border: 1px solid #666;
+    border-radius: 4px;
+    background-color: #2b2b2b;
+    alternate-background-color: #333;
+    color: #ddd;
+}
+QTreeWidget::item {
+    padding: 3px;
+}
+QTreeWidget::item:selected {
+    background-color: #4CAF50;
+}</string>
+              </property>
+              <property name="alternatingRowColors">
+               <bool>true</bool>
+              </property>
+              <property name="rootIsDecorated">
+               <bool>true</bool>
+              </property>
+              <column>
+                <property name="text">
+                 <string>Property</string>
+                </property>
+              </column>
+              <column>
+                <property name="text">
+                 <string>Value</string>
+                </property>
+              </column>
+             </widget>
+            </item>
+            <item>
+             <widget class="QLabel" name="bytecodeInstructionsLabel">
+              <property name="text">
+               <string>Select bytecode file to view analysis...</string>
+              </property>
+              <property name="alignment">
+               <set>Qt::AlignCenter</set>
+              </property>
+              <property name="styleSheet">
+               <string>QLabel {
+    color: #888;
+    font-style: italic;
+    padding: 20px;
+    border: 1px dashed #555;
+    border-radius: 4px;
+}</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+          <widget class="QGroupBox" name="protocolGroupBox">
+           <property name="title">
+            <string>Protocol Inspector</string>
+           </property>
+           <property name="styleSheet">
+            <string>QGroupBox {
+    font-weight: bold;
+    border: 2px solid #555;
+    border-radius: 8px;
+    margin-top: 1ex;
+    padding-top: 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px 0 5px;
+}</string>
+           </property>
+           <layout class="QVBoxLayout" name="protocolLayout">
+            <property name="spacing">
+             <number>8</number>
+            </property>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <item>
+             <widget class="QLabel" name="protocolSessionLabel">
+              <property name="text">
+               <string>Session: No upload completed</string>
+              </property>
+              <property name="styleSheet">
+               <string>QLabel {
+    color: #888;
+    font-size: 11px;
+    padding: 4px;
+}</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QTreeWidget" name="protocolTreeWidget">
+              <property name="enabled">
+               <bool>false</bool>
+              </property>
+              <property name="styleSheet">
+               <string>QTreeWidget {
+    border: 1px solid #666;
+    border-radius: 4px;
+    background-color: #2b2b2b;
+    alternate-background-color: #333;
+    color: #ddd;
+}
+QTreeWidget::item {
+    padding: 3px;
+}
+QTreeWidget::item:selected {
+    background-color: #4CAF50;
+}</string>
+              </property>
+              <property name="alternatingRowColors">
+               <bool>true</bool>
+              </property>
+              <property name="rootIsDecorated">
+               <bool>true</bool>
+              </property>
+              <column>
+                <property name="text">
+                 <string>Frame</string>
+                </property>
+              </column>
+              <column>
+                <property name="text">
+                 <string>Type</string>
+                </property>
+              </column>
+              <column>
+                <property name="text">
+                 <string>Status</string>
+                </property>
+              </column>
+             </widget>
+            </item>
+            <item>
+             <widget class="QTextEdit" name="protocolDetailsTextEdit">
+              <property name="enabled">
+               <bool>false</bool>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>16777215</width>
+                <height>120</height>
+               </size>
+              </property>
+              <property name="styleSheet">
+               <string>QTextEdit {
+    border: 1px solid #666;
+    border-radius: 4px;
+    background-color: #2b2b2b;
+    color: #ddd;
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    font-size: 10px;
+    padding: 6px;
+}</string>
+              </property>
+              <property name="readOnly">
+               <bool>true</bool>
+              </property>
+              <property name="placeholderText">
+               <string>Complete upload to view protocol frame details...</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+          <widget class="QGroupBox" name="deviceGroupBox_2">
+           <property name="title">
+            <string>Device Information</string>
+           </property>
+           <property name="styleSheet">
+            <string>QGroupBox {
+    font-weight: bold;
+    border: 2px solid #555;
+    border-radius: 8px;
+    margin-top: 1ex;
+    padding-top: 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px 0 5px;
+}</string>
+           </property>
+           <layout class="QVBoxLayout" name="deviceInfoLayout">
+            <property name="spacing">
+             <number>8</number>
+            </property>
+            <property name="leftMargin">
+             <number>12</number>
+            </property>
+            <property name="topMargin">
+             <number>12</number>
+            </property>
+            <property name="rightMargin">
+             <number>12</number>
+            </property>
+            <property name="bottomMargin">
+             <number>12</number>
+            </property>
+            <item>
+             <layout class="QHBoxLayout" name="deviceQueryLayout">
+              <item>
+               <widget class="QLabel" name="devicePortLabel">
+                <property name="text">
+                 <string>Port: Not selected</string>
+                </property>
+                <property name="styleSheet">
+                 <string>QLabel {
+    color: #888;
+    font-size: 11px;
+    padding: 4px;
+}</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <spacer name="deviceQuerySpacer">
+                <property name="orientation">
+                 <enum>Qt::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item>
+               <widget class="QPushButton" name="queryDeviceButton">
+                <property name="enabled">
+                 <bool>false</bool>
+                </property>
+                <property name="text">
+                 <string>Query Device</string>
+                </property>
+                <property name="styleSheet">
+                 <string>QPushButton {
+    font-weight: bold;
+    padding: 6px 12px;
+    border-radius: 4px;
+    border: 1px solid #666;
+    font-size: 11px;
+}
+QPushButton:enabled:hover {
+    background-color: #4a4a4a;
+}
+QPushButton:disabled {
+    color: #666;
+}</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+            <item>
+             <widget class="QScrollArea" name="deviceInfoScrollArea">
+              <property name="styleSheet">
+               <string>QScrollArea {
+    border: 1px solid #666;
+    border-radius: 4px;
+    background-color: #2b2b2b;
+}
+QScrollBar:vertical {
+    border: 1px solid #666;
+    background: #404040;
+    width: 12px;
+    border-radius: 6px;
+}</string>
+              </property>
+              <property name="widgetResizable">
+               <bool>true</bool>
+              </property>
+              <widget class="QWidget" name="deviceInfoScrollAreaWidgetContents">
+               <property name="geometry">
+                <rect>
+                 <x>0</x>
+                 <y>0</y>
+                 <width>69</width>
+                 <height>69</height>
+                </rect>
+               </property>
+               <layout class="QVBoxLayout" name="deviceInfoFormLayout">
+                <item>
+                 <widget class="QLabel" name="deviceInfoPlaceholderLabel">
+                  <property name="text">
+                   <string>Select device to view hardware information...</string>
+                  </property>
+                  <property name="alignment">
+                   <set>Qt::AlignCenter</set>
+                  </property>
+                  <property name="styleSheet">
+                   <string>QLabel {
+    color: #888;
+    font-style: italic;
+    padding: 20px;
+    border: 1px dashed #555;
+    border-radius: 4px;
+}</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
+             </widget>
+            </item>
+           </layout>
+          </widget>
          </widget>
         </item>
        </layout>

@@ -23,11 +23,15 @@ MainWindow::MainWindow(QWidget* parent)
     , protocol_client_(std::make_unique<ProtocolClient>(this))
     , device_discovery_(std::make_unique<DeviceDiscovery>(this))
     , worker_thread_(nullptr)
+    , bytecode_pane_(nullptr)
+    , protocol_pane_(nullptr)
+    , device_pane_(nullptr)
     , selected_file_path_()
     , upload_in_progress_(false)
 {
     ui_->setupUi(this);
     setupUI();
+    setupAdvancedTab();
     updateUIState();
     
     // Delay initial device discovery to ensure everything is properly initialized
@@ -71,6 +75,8 @@ void MainWindow::setupUI() {
     connect(ui_->refreshDevicesButton, &QPushButton::clicked, this, &MainWindow::onRefreshDevicesClicked);
     connect(ui_->uploadButton, &QPushButton::clicked, this, &MainWindow::onUploadClicked);
     connect(ui_->cancelButton, &QPushButton::clicked, this, &MainWindow::onCancelUploadClicked);
+    connect(ui_->deviceComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::onDeviceSelectionChanged);
     
     // Connect menu actions
     connect(ui_->actionSelectFile, &QAction::triggered, this, &MainWindow::onSelectFileClicked);
@@ -147,6 +153,9 @@ void MainWindow::onSelectFileClicked() {
         selected_file_path_ = file_path;
         ui_->statusTextEdit->append(QString("[%1] Selected file: %2").arg(QTime::currentTime().toString(), QFileInfo(file_path).fileName()));
         updateUIState();
+        
+        // Populate Advanced tab - Bytecode Analysis pane
+        populateBytecodeAnalysis(file_path);
     }
 }
 
@@ -203,6 +212,7 @@ void MainWindow::onUploadClicked() {
     
     upload_in_progress_ = true;
     updateUIState();
+    updateAdvancedTabAccess(true); // Lock Advanced tab during upload
     
     // Perform upload after small delay to ensure UI updates
     QTimer::singleShot(100, this, [this, selected_device, bytecode_data]() {
@@ -214,6 +224,7 @@ void MainWindow::onCancelUploadClicked() {
     ui_->statusTextEdit->append(QString("[%1] Upload cancelled by user").arg(QTime::currentTime().toString()));
     upload_in_progress_ = false;
     updateUIState();
+    updateAdvancedTabAccess(false); // Unlock Advanced tab
     ui_->statusbar->showMessage("Upload cancelled");
 }
 
@@ -227,11 +238,16 @@ void MainWindow::performUpload(const QString& device_path, const std::vector<uin
     auto duration = start_time.msecsTo(end_time);
     
     upload_in_progress_ = false;
+    updateAdvancedTabAccess(false); // Unlock Advanced tab after upload
     
     if (upload_result.has_value()) {
         ui_->statusTextEdit->append(QString("[%1] ✅ Upload completed successfully in %2ms").arg(QTime::currentTime().toString()).arg(duration));
         ui_->statusbar->showMessage("Upload completed successfully");
         ui_->progressBar->setValue(100);
+        
+        // Create mock protocol frames for Advanced tab demonstration
+        std::vector<RawFrame> mock_frames = createMockProtocolFrames(device_path, bytecode_data.size());
+        populateProtocolInspector(mock_frames);
         
         QMessageBox::information(this, "Upload Complete", 
             QString("Bytecode uploaded successfully to %1\n\nTime taken: %2ms\nBytes transferred: %3")
@@ -298,6 +314,176 @@ void MainWindow::onDeviceDiscovered(const DeviceInfo& device) {
     // Add device to combo box without logging individual devices
     QString display_text = QString("%1 (%2)").arg(device.description, device.device_path);
     ui_->deviceComboBox->addItem(display_text, device.device_path);
+}
+
+void MainWindow::setupAdvancedTab() {
+    // Initialize the Advanced tab panes by finding them from the UI
+    bytecode_pane_ = new BytecodeAnalysisPane();
+    protocol_pane_ = new ProtocolInspectorPane();  
+    device_pane_ = new DeviceInformationPane();
+    
+    // Find the Advanced tab widgets created by the .ui file and set them as parents
+    QWidget* advancedTab = ui_->tabWidget->widget(1); // Advanced tab is second tab
+    
+    if (advancedTab) {
+        // Set parents so the panes can find their UI elements
+        bytecode_pane_->setParent(advancedTab);
+        protocol_pane_->setParent(advancedTab);
+        device_pane_->setParent(advancedTab);
+        
+        // Connect device info pane signals
+        connect(device_pane_, &DeviceInformationPane::queryRequested,
+                this, &MainWindow::onDeviceInfoQueryRequested);
+    }
+    
+    qCInfo(canopyGui) << "Advanced tab panes initialized";
+}
+
+void MainWindow::updateAdvancedTabAccess(bool upload_in_progress) {
+    // Enable/disable Advanced tab based on upload status
+    ui_->tabWidget->setTabEnabled(1, !upload_in_progress);
+    
+    if (upload_in_progress) {
+        // Switch to Simple tab if currently on Advanced tab
+        if (ui_->tabWidget->currentIndex() == 1) {
+            ui_->tabWidget->setCurrentIndex(0);
+        }
+    }
+}
+
+void MainWindow::populateBytecodeAnalysis(const QString& filepath) {
+    if (bytecode_pane_) {
+        bytecode_pane_->analyzeBytecodeFile(filepath);
+        qCInfo(canopyGui) << "Populated bytecode analysis for file:" << filepath;
+    }
+}
+
+void MainWindow::populateProtocolInspector(const std::vector<RawFrame>& frames) {
+    if (protocol_pane_) {
+        protocol_pane_->displayProtocolSession(frames);
+        qCInfo(canopyGui) << "Populated protocol inspector with" << frames.size() << "frames";
+    }
+}
+
+void MainWindow::populateDeviceInformation(const QString& port) {
+    if (device_pane_) {
+        device_pane_->updatePortLabel(port);
+        device_pane_->setQueryButtonEnabled(!port.isEmpty());
+        device_pane_->clearDeviceInfo(); // Clear previous data
+        qCInfo(canopyGui) << "Updated device information pane for port:" << port;
+    }
+}
+
+void MainWindow::onDeviceSelectionChanged() {
+    QString selectedDevice = ui_->deviceComboBox->currentData().toString();
+    if (selectedDevice.isEmpty()) {
+        selectedDevice = ui_->deviceComboBox->currentText();
+    }
+    
+    // Don't update for placeholder entries
+    if (selectedDevice.contains("Scanning") || selectedDevice.contains("No devices found")) {
+        return;
+    }
+    
+    // Populate Advanced tab - Device Information pane
+    populateDeviceInformation(selectedDevice);
+}
+
+void MainWindow::onDeviceInfoQueryRequested(const QString& port) {
+    ui_->statusTextEdit->append(QString("[%1] Querying device information for port: %2").arg(QTime::currentTime().toString(), port));
+    
+    // Perform basic device query (placeholder implementation)
+    // In future this will use the Oracle protocol to get extended device info
+    AdvancedDeviceInfo info;
+    info.port_name = port;
+    info.device_type = "CockpitVM Device";
+    info.firmware_version = "Unknown";
+    info.hardware_version = "Unknown"; 
+    info.serial_number = "Unknown";
+    info.manufacturer = "CockpitVM Project";
+    info.baud_rate = 115200;
+    info.capabilities = "Bytecode Upload";
+    
+    // Add some extended properties as examples
+    info.extended_properties["Connection Status"] = "Connected";
+    info.extended_properties["Protocol Version"] = "1.0";
+    info.extended_properties["Last Query Time"] = QTime::currentTime().toString();
+    
+    if (device_pane_) {
+        device_pane_->displayDeviceInfo(info);
+    }
+    
+    ui_->statusTextEdit->append(QString("[%1] Device information query completed").arg(QTime::currentTime().toString()));
+}
+
+std::vector<RawFrame> MainWindow::createMockProtocolFrames(const QString& /* device_path */, size_t data_size) {
+    std::vector<RawFrame> frames;
+    QString timestamp = QTime::currentTime().toString("hh:mm:ss.zzz");
+    
+    // Handshake frame
+    RawFrame handshake;
+    handshake.data = {0x01, 0x48, 0x45, 0x4C, 0x4C, 0x4F}; // "HELLO"
+    handshake.timestamp = timestamp;
+    handshake.direction = "TX";
+    frames.push_back(handshake);
+    
+    RawFrame handshake_ack;
+    handshake_ack.data = {0x01, 0x4F, 0x4B}; // "OK"
+    handshake_ack.timestamp = timestamp;
+    handshake_ack.direction = "RX";
+    frames.push_back(handshake_ack);
+    
+    // Prepare frame
+    RawFrame prepare;
+    prepare.data = {0x02};
+    uint32_t size = static_cast<uint32_t>(data_size);
+    prepare.data.push_back((size >> 24) & 0xFF);
+    prepare.data.push_back((size >> 16) & 0xFF);
+    prepare.data.push_back((size >> 8) & 0xFF);
+    prepare.data.push_back(size & 0xFF);
+    prepare.timestamp = timestamp;
+    prepare.direction = "TX";
+    frames.push_back(prepare);
+    
+    RawFrame prepare_ack;
+    prepare_ack.data = {0x02, 0x52, 0x45, 0x41, 0x44, 0x59}; // "READY"
+    prepare_ack.timestamp = timestamp;
+    prepare_ack.direction = "RX";
+    frames.push_back(prepare_ack);
+    
+    // Transfer frames (simplified - just a few examples)
+    for (int i = 0; i < 3; ++i) {
+        RawFrame transfer;
+        transfer.data = {0x03, static_cast<uint8_t>(i)};
+        // Add some mock data
+        for (int j = 0; j < 32; ++j) {
+            transfer.data.push_back(static_cast<uint8_t>(j + i * 32));
+        }
+        transfer.timestamp = timestamp;
+        transfer.direction = "TX";
+        frames.push_back(transfer);
+        
+        RawFrame transfer_ack;
+        transfer_ack.data = {0x03, 0x41, 0x43, 0x4B}; // "ACK"
+        transfer_ack.timestamp = timestamp;
+        transfer_ack.direction = "RX";
+        frames.push_back(transfer_ack);
+    }
+    
+    // Verify frame
+    RawFrame verify;
+    verify.data = {0x04, 0x56, 0x45, 0x52, 0x49, 0x46, 0x59}; // "VERIFY"
+    verify.timestamp = timestamp;
+    verify.direction = "TX";
+    frames.push_back(verify);
+    
+    RawFrame verify_ack;
+    verify_ack.data = {0x04, 0x4F, 0x4B}; // "OK"
+    verify_ack.timestamp = timestamp;
+    verify_ack.direction = "RX";
+    frames.push_back(verify_ack);
+    
+    return frames;
 }
 
 } // namespace canopy
