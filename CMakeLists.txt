@@ -15,6 +15,9 @@ find_package(Qt6 REQUIRED COMPONENTS
     Widgets
     SerialPort)
 
+# Find Protobuf for Oracle protocol compatibility
+find_package(Protobuf REQUIRED)
+
 # Enable automatic MOC, UIC, and RCC processing
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
@@ -24,6 +27,7 @@ set(CMAKE_AUTORCC ON)
 include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/shared_libs
+    ${CMAKE_CURRENT_SOURCE_DIR}/proto
 )
 
 # Oracle shared library integration via submodule
@@ -38,6 +42,7 @@ set(SOURCES
     src/protocol/SerialConnection.cpp
     src/protocol/UniversalFrameParser.cpp
     src/hardware/DeviceDiscovery.cpp
+    proto/bootloader.pb.cc
 )
 
 # Header files
@@ -49,13 +54,22 @@ set(HEADERS
     shared_libs/frame_parser/UniversalFrameParser.h
 )
 
-# Create executable
+# Create main executable
 add_executable(canopy ${SOURCES} ${HEADERS})
 
-# Link Qt6 libraries
+# Create Canopy serial diagnostic tool
+add_executable(debug_canopy_serial debug_canopy_serial.cpp src/protocol/UniversalFrameParser.cpp)
+
+# Link Qt6 libraries and protobuf
 target_link_libraries(canopy
     Qt6::Core
     Qt6::Widgets
+    Qt6::SerialPort
+    ${Protobuf_LIBRARIES})
+
+# Link libraries for Canopy diagnostic tool
+target_link_libraries(debug_canopy_serial
+    Qt6::Core
     Qt6::SerialPort)
 
 # Compiler-specific options

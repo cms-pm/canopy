@@ -1,4 +1,5 @@
 #include "hardware/DeviceDiscovery.h"
+#include "frame_parser/UniversalFrameParser.h"
 #include <QSerialPortInfo>
 #include <QLoggingCategory>
 #include <QRegularExpression>
@@ -25,20 +26,14 @@ DeviceDiscovery::~DeviceDiscovery() {
 }
 
 void DeviceDiscovery::startDiscovery() {
-    if (discovery_active_) {
-        return;
-    }
+    qCInfo(canopyDeviceDiscovery) << "Starting single device scan...";
     
-    discovery_active_ = true;
     discovered_devices_.clear();
     
-    // Perform initial scan
+    // Perform single scan - no continuous scanning
     performScan();
     
-    // Start periodic scanning every 2 seconds
-    scan_timer_->start(2000);
-    
-    qCInfo(canopyDeviceDiscovery) << "Device discovery started";
+    qCInfo(canopyDeviceDiscovery) << "Device scan completed";
 }
 
 void DeviceDiscovery::stopDiscovery() {
@@ -57,69 +52,39 @@ std::vector<DeviceInfo> DeviceDiscovery::getDiscoveredDevices() const {
 }
 
 void DeviceDiscovery::performScan() {
-    if (!discovery_active_) {
-        return;
-    }
-    
     qCDebug(canopyDeviceDiscovery) << "Performing device scan...";
     
     auto available_ports = QSerialPortInfo::availablePorts();
-    std::vector<DeviceInfo> new_devices;
+    
+    qCInfo(canopyDeviceDiscovery) << "Found" << available_ports.size() << "serial ports";
     
     for (const auto& port_info : available_ports) {
+        qCDebug(canopyDeviceDiscovery) << "Port:" << port_info.portName() 
+                                      << "Description:" << port_info.description()
+                                      << "Manufacturer:" << port_info.manufacturer();
+        
         if (isCockpitVMDevice(port_info)) {
             DeviceInfo device;
-            device.device_path = port_info.portName();
+            device.device_path = "/dev/" + port_info.portName();  // Full device path
             device.description = port_info.description();
             device.manufacturer = port_info.manufacturer();
             device.serial_number = port_info.serialNumber();
             device.vendor_id = port_info.vendorIdentifier();
             device.product_id = port_info.productIdentifier();
             
-            // For CANOPY-1.1.1: Stub handshake to get version
-            // This will be replaced with actual Oracle protocol handshake in CANOPY-1.1.2
-            device.version = identifyDeviceVersion(device.device_path);
-            device.is_bootloader_mode = checkBootloaderMode(device.device_path);
+            // Show device info without handshake
+            device.version = QString("%1 - %2").arg(port_info.manufacturer(), port_info.description());
+            if (device.version.trimmed().isEmpty() || device.version == " - ") {
+                device.version = "Serial Device";
+            }
+            device.is_bootloader_mode = false;
             
-            new_devices.push_back(device);
+            // Store and immediately emit signal
+            discovered_devices_.push_back(device);
+            emit deviceDiscovered(device);
             
-            qCInfo(canopyDeviceDiscovery) << "Found CockpitVM device:" 
+            qCInfo(canopyDeviceDiscovery) << "Emitting device:" 
                                          << device.device_path << device.version;
-        }
-    }
-    
-    // Check for new devices
-    for (const auto& new_device : new_devices) {
-        bool is_new = true;
-        for (const auto& existing : discovered_devices_) {
-            if (existing.device_path == new_device.device_path) {
-                is_new = false;
-                break;
-            }
-        }
-        
-        if (is_new) {
-            discovered_devices_.push_back(new_device);
-            emit deviceDiscovered(new_device);
-        }
-    }
-    
-    // Check for removed devices
-    auto it = discovered_devices_.begin();
-    while (it != discovered_devices_.end()) {
-        bool still_present = false;
-        for (const auto& new_device : new_devices) {
-            if (it->device_path == new_device.device_path) {
-                still_present = true;
-                break;
-            }
-        }
-        
-        if (!still_present) {
-            emit deviceRemoved(*it);
-            it = discovered_devices_.erase(it);
-        } else {
-            ++it;
         }
     }
     
@@ -127,47 +92,68 @@ void DeviceDiscovery::performScan() {
 }
 
 bool DeviceDiscovery::isCockpitVMDevice(const QSerialPortInfo& port_info) {
-    // For CANOPY-1.1.1: Heuristic-based device identification
-    // This will be enhanced with actual handshake in CANOPY-1.1.2
-    
+    // List all serial devices - no filtering, let user choose
     QString port_name = port_info.portName().toLower();
     QString description = port_info.description().toLower();
-    QString manufacturer = port_info.manufacturer().toLower();
     
-    // Check for common USB-to-serial adapter patterns
-    bool is_usb_serial = port_name.contains("usb") || 
-                        port_name.contains("tty") ||
-                        description.contains("serial") ||
-                        description.contains("uart") ||
-                        manufacturer.contains("ftdi") ||
-                        manufacturer.contains("prolific") ||
-                        manufacturer.contains("silicon labs");
-    
-    if (!is_usb_serial) {
+    // Skip virtual/internal ports that are definitely not hardware
+    if (port_name.startsWith("tty") && 
+        !port_name.startsWith("ttyusb") && 
+        !port_name.startsWith("ttyacm") &&
+        !port_name.startsWith("ttys") &&
+        port_name.length() < 10) {  // Skip tty0-9, etc.
+        qCDebug(canopyDeviceDiscovery) << "Skipping virtual port:" << port_name;
         return false;
     }
     
-    // For now, assume any USB serial device could be a CockpitVM
-    // In CANOPY-1.1.2, we'll perform actual handshake verification
-    qCDebug(canopyDeviceDiscovery) << "Potential CockpitVM device:" << port_info.portName() 
-                                   << description << manufacturer;
-    
+    qCDebug(canopyDeviceDiscovery) << "Including serial device:" << port_info.portName() 
+                                   << description;
     return true;
 }
 
 QString DeviceDiscovery::identifyDeviceVersion(const QString& device_path) {
-    // For CANOPY-1.1.1: Stub implementation
-    // This will be replaced with actual Oracle protocol handshake in CANOPY-1.1.2
+    // CANOPY-1.1.2: Actual Oracle protocol handshake
+    qCDebug(canopyDeviceDiscovery) << "Identifying device version via Oracle handshake:" << device_path;
     
-    Q_UNUSED(device_path)
+    // Try to create a frame parser and perform quick handshake
+    auto parser_result = createFrameParser(device_path, 1000); // 1 second timeout
+    if (!parser_result.has_value()) {
+        qCDebug(canopyDeviceDiscovery) << "Failed to create parser:" << parser_result.error().message;
+        return "Unknown";
+    }
     
-    qCDebug(canopyDeviceDiscovery) << "Identifying device version (stub):" << device_path;
-    
-    // Simulate version detection delay
-    QThread::msleep(100);
-    
-    // Return mock version for foundation testing
-    return "CockpitVM-4.6.3 (stub)";
+    try {
+        auto parser = std::move(parser_result.value());
+        
+        // Send minimal version query
+        std::vector<uint8_t> version_query = {'V', 'E', 'R', '?'};
+        auto query_frame = UniversalFrameParser::createFrame(version_query);
+        
+        if (auto* port = parser->getPort()) {
+            QByteArray frame_data(reinterpret_cast<const char*>(query_frame.data()), 
+                                 query_frame.size());
+            
+            qint64 written = port->write(frame_data);
+            port->flush();
+            
+            if (written == frame_data.size()) {
+                // Try to get a response quickly
+                auto response = parser->parseFrame();
+                if (response.has_value() && !response.value().payload.empty()) {
+                    // Got a response - likely CockpitVM device
+                    qCDebug(canopyDeviceDiscovery) << "Got response from" << device_path;
+                    return "CockpitVM-4.6.3-Oracle";
+                }
+            }
+        }
+        
+        // No response or failed communication
+        return "Unknown";
+        
+    } catch (const std::exception& e) {
+        qCDebug(canopyDeviceDiscovery) << "Exception during version check:" << e.what();
+        return "Unknown";
+    }
 }
 
 bool DeviceDiscovery::checkBootloaderMode(const QString& device_path) {

@@ -128,14 +128,31 @@ public:
     bool isReady() const;
     
     /**
+     * Get underlying QSerialPort for advanced operations.
+     * @return Serial port pointer or nullptr if not ready
+     */
+    QSerialPort* getPort() const;
+    
+    /**
+     * Open the serial port for communication.
+     * @return Success/failure result
+     */
+    std::expected<void, FrameError> openPort();
+    
+    /**
      * Reset parser state machine to IDLE.
      */
     void resetParser();
     
     /**
-     * Calculate CRC16-CCITT for data validation.
+     * Calculate CRC16-CCITT for data validation (Oracle implementation).
      */
     static uint16_t calculateCrc16Ccitt(const std::vector<uint8_t>& data);
+    
+    /**
+     * Create a properly formatted frame with Oracle protocol.
+     */
+    static std::vector<uint8_t> createFrame(const std::vector<uint8_t>& payload);
 
 signals:
     /**

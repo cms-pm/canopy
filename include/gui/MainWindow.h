@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QThread>
 #include <memory>
+#include <vector>
 
 QT_BEGIN_NAMESPACE
 class QFileDialog;
@@ -17,6 +18,8 @@ QT_END_NAMESPACE
 namespace canopy {
 
 class ProtocolClient;
+class DeviceDiscovery;
+struct DeviceInfo;
 
 /**
  * Main application window for Canopy bytecode uploader.
@@ -40,7 +43,7 @@ private slots:
     // Protocol worker signals
     void onUploadProgress(int percentage, const QString& stage);
     void onUploadComplete(bool success, const QString& message);
-    void onDeviceDiscovered(const QString& device_path, const QString& version);
+    void onDeviceDiscovered(const DeviceInfo& device);
 
 private:
     void setupUI();
@@ -48,6 +51,7 @@ private:
     void setupAdvancedTab();
     void updateUIState();
     void startDeviceDiscovery();
+    void performUpload(const QString& device_path, const std::vector<uint8_t>& bytecode_data);
     
     // UI Components - Core
     QTabWidget* tab_widget_;
@@ -68,6 +72,7 @@ private:
     
     // Core Components
     std::unique_ptr<ProtocolClient> protocol_client_;
+    std::unique_ptr<DeviceDiscovery> device_discovery_;
     std::unique_ptr<QThread> worker_thread_;
     
     // State
