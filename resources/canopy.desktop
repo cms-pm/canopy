@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Canopy
+Comment=CockpitVM Bytecode Uploader GUI
+Exec=canopy
+Icon=canopy
+Terminal=false
+Categories=Development;Electronics;
+Keywords=embedded;bootloader;programmer;microcontroller;cockpit;vm;
+StartupNotify=true
+MimeType=application/x-bytecode;

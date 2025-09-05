@@ -43,6 +43,8 @@ set(SOURCES
     src/protocol/UniversalFrameParser.cpp
     src/hardware/DeviceDiscovery.cpp
     proto/bootloader.pb.cc
+    resources/canopy.qrc
+    src/gui/MainWindow.ui
 )
 
 # Header files
@@ -90,9 +92,30 @@ else()
     target_compile_options(canopy PRIVATE -O2 -DNDEBUG)
 endif()
 
-# Install target
+# Install targets
 install(TARGETS canopy
     RUNTIME DESTINATION bin)
+
+# Install desktop file
+install(FILES resources/canopy.desktop
+    DESTINATION share/applications)
+
+# Install icons
+install(FILES resources/icons/canopy-16.png
+    DESTINATION share/icons/hicolor/16x16/apps
+    RENAME canopy.png)
+install(FILES resources/icons/canopy-32.png
+    DESTINATION share/icons/hicolor/32x32/apps
+    RENAME canopy.png)
+install(FILES resources/icons/canopy-48.png
+    DESTINATION share/icons/hicolor/48x48/apps
+    RENAME canopy.png)
+install(FILES resources/icons/canopy-64.png
+    DESTINATION share/icons/hicolor/64x64/apps
+    RENAME canopy.png)
+install(FILES resources/icons/canopy-icon.svg
+    DESTINATION share/icons/hicolor/scalable/apps
+    RENAME canopy.svg)
 
 # Testing support
 enable_testing()

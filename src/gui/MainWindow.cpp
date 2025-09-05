@@ -1,24 +1,17 @@
 #include "gui/MainWindow.h"
+#include "ui_MainWindow.h"
 #include "protocol/ProtocolClient.h"
 #include "hardware/DeviceDiscovery.h"
 
 #include <QApplication>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QGridLayout>
-#include <QGroupBox>
 #include <QFileDialog>
 #include <QMessageBox>
-#include <QStatusBar>
-#include <QMenuBar>
-#include <QAction>
 #include <QStandardPaths>
 #include <QDir>
 #include <QLoggingCategory>
 #include <QTime>
 #include <QTimer>
 #include <QFileInfo>
-#include <QFontDatabase>
 
 Q_LOGGING_CATEGORY(canopyGui, "canopy.gui")
 
@@ -26,26 +19,21 @@ namespace canopy {
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
-    , tab_widget_(nullptr)
-    , select_file_button_(nullptr)
-    , selected_file_label_(nullptr)
-    , device_combo_(nullptr)
-    , refresh_devices_button_(nullptr)
-    , upload_button_(nullptr)
-    , cancel_button_(nullptr)
-    , progress_bar_(nullptr)
-    , status_label_(nullptr)
-    , bytecode_info_text_(nullptr)
-    , protocol_log_text_(nullptr)
+    , ui_(new Ui::MainWindow)
     , protocol_client_(std::make_unique<ProtocolClient>(this))
     , device_discovery_(std::make_unique<DeviceDiscovery>(this))
     , worker_thread_(nullptr)
     , selected_file_path_()
     , upload_in_progress_(false)
 {
+    ui_->setupUi(this);
     setupUI();
     updateUIState();
-    startDeviceDiscovery();
+    
+    // Delay initial device discovery to ensure everything is properly initialized
+    QTimer::singleShot(100, this, [this]() {
+        startDeviceDiscovery();
+    });
     
     // Connect protocol client signals
     connect(protocol_client_.get(), &ProtocolClient::uploadProgress,
@@ -61,396 +49,255 @@ MainWindow::MainWindow(QWidget* parent)
     connect(device_discovery_.get(), &DeviceDiscovery::deviceRemoved,
             this, [this](const DeviceInfo& device) {
                 // Remove device from combo box
-                for (int i = 0; i < device_combo_->count(); ++i) {
-                    if (device_combo_->itemData(i).toString() == device.device_path) {
-                        device_combo_->removeItem(i);
+                for (int i = 0; i < ui_->deviceComboBox->count(); ++i) {
+                    if (ui_->deviceComboBox->itemData(i).toString() == device.device_path) {
+                        ui_->deviceComboBox->removeItem(i);
                         break;
                     }
                 }
                 updateUIState();
             });
     
-    qCInfo(canopyGui) << "Canopy main window initialized";
+    qCInfo(canopyGui) << "Canopy main window initialized with UI form";
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow() {
+    delete ui_;
+}
 
 void MainWindow::setupUI() {
-    setWindowTitle("Canopy - CockpitVM Bytecode Uploader");
-    setMinimumSize(800, 600);
+    // Connect button signals
+    connect(ui_->selectFileButton, &QPushButton::clicked, this, &MainWindow::onSelectFileClicked);
+    connect(ui_->refreshDevicesButton, &QPushButton::clicked, this, &MainWindow::onRefreshDevicesClicked);
+    connect(ui_->uploadButton, &QPushButton::clicked, this, &MainWindow::onUploadClicked);
+    connect(ui_->cancelButton, &QPushButton::clicked, this, &MainWindow::onCancelUploadClicked);
     
-    // Create central widget with tab layout
-    auto* central_widget = new QWidget(this);
-    setCentralWidget(central_widget);
-    
-    auto* main_layout = new QVBoxLayout(central_widget);
-    
-    // Create tab widget for progressive disclosure
-    tab_widget_ = new QTabWidget(this);
-    main_layout->addWidget(tab_widget_);
-    
-    setupSimpleTab();
-    setupAdvancedTab();
-    
-    // Status bar
-    statusBar()->showMessage("Ready");
-    
-    // Menu bar
-    auto* file_menu = menuBar()->addMenu("&File");
-    auto* select_file_action = file_menu->addAction("&Select Bytecode File...");
-    connect(select_file_action, &QAction::triggered, this, &MainWindow::onSelectFileClicked);
-    
-    auto* help_menu = menuBar()->addMenu("&Help");
-    auto* about_action = help_menu->addAction("&About");
-    connect(about_action, &QAction::triggered, [this]() {
+    // Connect menu actions
+    connect(ui_->actionSelectFile, &QAction::triggered, this, &MainWindow::onSelectFileClicked);
+    connect(ui_->actionAbout, &QAction::triggered, [this]() {
         QMessageBox::about(this, "About Canopy",
             "Canopy v1.0.0\n\n"
             "CockpitVM Bytecode Uploader GUI\n"
             "Built with Qt6 and modern C++ patterns\n\n"
             "© 2025 CockpitVM Project");
     });
-}
-
-void MainWindow::setupSimpleTab() {
-    auto* simple_widget = new QWidget();
-    tab_widget_->addTab(simple_widget, "&Simple");
     
-    auto* layout = new QVBoxLayout(simple_widget);
+    // Set initial states
+    ui_->deviceComboBox->setEnabled(false);
+    ui_->cancelButton->setVisible(false);
+    ui_->progressBar->setVisible(false);
     
-    // File selection group
-    auto* file_group = new QGroupBox("Bytecode File", this);
-    auto* file_layout = new QHBoxLayout(file_group);
+    // Initialize status
+    ui_->statusbar->showMessage("Ready");
+    ui_->statusTextEdit->append(QString("[%1] Application started").arg(QTime::currentTime().toString()));
     
-    select_file_button_ = new QPushButton("Select File...", this);
-    selected_file_label_ = new QLabel("No file selected", this);
-    selected_file_label_->setStyleSheet("QLabel { color: gray; font-style: italic; }");
-    
-    file_layout->addWidget(select_file_button_);
-    file_layout->addWidget(selected_file_label_, 1);
-    
-    connect(select_file_button_, &QPushButton::clicked, this, &MainWindow::onSelectFileClicked);
-    
-    // Device selection group
-    auto* device_group = new QGroupBox("Target Device", this);
-    auto* device_layout = new QHBoxLayout(device_group);
-    
-    device_combo_ = new QComboBox(this);
-    device_combo_->addItem("Scanning for devices...");
-    device_combo_->setEnabled(false);
-    
-    refresh_devices_button_ = new QPushButton("Refresh", this);
-    
-    device_layout->addWidget(device_combo_, 1);
-    device_layout->addWidget(refresh_devices_button_);
-    
-    connect(refresh_devices_button_, &QPushButton::clicked, this, &MainWindow::onRefreshDevicesClicked);
-    
-    // Upload controls group
-    auto* upload_group = new QGroupBox("Upload", this);
-    auto* upload_layout = new QVBoxLayout(upload_group);
-    
-    auto* button_layout = new QHBoxLayout();
-    upload_button_ = new QPushButton("Upload Bytecode", this);
-    upload_button_->setEnabled(false);
-    upload_button_->setStyleSheet("QPushButton { font-weight: bold; padding: 10px; }");
-    
-    cancel_button_ = new QPushButton("Cancel", this);
-    cancel_button_->setVisible(false);
-    
-    button_layout->addWidget(upload_button_);
-    button_layout->addWidget(cancel_button_);
-    button_layout->addStretch();
-    
-    progress_bar_ = new QProgressBar(this);
-    progress_bar_->setVisible(false);
-    
-    status_label_ = new QLabel("Ready to upload", this);
-    
-    upload_layout->addLayout(button_layout);
-    upload_layout->addWidget(progress_bar_);
-    upload_layout->addWidget(status_label_);
-    
-    connect(upload_button_, &QPushButton::clicked, this, &MainWindow::onUploadClicked);
-    connect(cancel_button_, &QPushButton::clicked, this, &MainWindow::onCancelUploadClicked);
-    
-    // Add groups to main layout
-    layout->addWidget(file_group);
-    layout->addWidget(device_group);
-    layout->addWidget(upload_group);
-    layout->addStretch();
-}
-
-void MainWindow::setupAdvancedTab() {
-    auto* advanced_widget = new QWidget();
-    tab_widget_->addTab(advanced_widget, "&Advanced");
-    
-    auto* layout = new QVBoxLayout(advanced_widget);
-    
-    // Bytecode information
-    auto* info_group = new QGroupBox("Bytecode Information", this);
-    auto* info_layout = new QVBoxLayout(info_group);
-    
-    bytecode_info_text_ = new QTextEdit(this);
-    bytecode_info_text_->setMaximumHeight(150);
-    bytecode_info_text_->setReadOnly(true);
-    bytecode_info_text_->setPlainText("No bytecode file loaded");
-    
-    info_layout->addWidget(bytecode_info_text_);
-    
-    // Protocol log
-    auto* log_group = new QGroupBox("Protocol Log", this);
-    auto* log_layout = new QVBoxLayout(log_group);
-    
-    protocol_log_text_ = new QTextEdit(this);
-    protocol_log_text_->setReadOnly(true);
-    protocol_log_text_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    protocol_log_text_->setPlainText("Protocol operations will be logged here...");
-    
-    log_layout->addWidget(protocol_log_text_);
-    
-    layout->addWidget(info_group);
-    layout->addWidget(log_group);
+    qCInfo(canopyGui) << "UI setup completed with professional styling";
 }
 
 void MainWindow::updateUIState() {
     bool has_file = !selected_file_path_.isEmpty();
-    bool has_device = device_combo_->count() > 0 && device_combo_->currentText() != "Scanning for devices...";
+    bool has_device = ui_->deviceComboBox->count() > 1; // More than "Scanning..." item
     bool can_upload = has_file && has_device && !upload_in_progress_;
     
-    upload_button_->setEnabled(can_upload);
-    select_file_button_->setEnabled(!upload_in_progress_);
-    refresh_devices_button_->setEnabled(!upload_in_progress_);
-    device_combo_->setEnabled(!upload_in_progress_);
-    
-    cancel_button_->setVisible(upload_in_progress_);
-    progress_bar_->setVisible(upload_in_progress_);
+    ui_->uploadButton->setEnabled(can_upload);
+    ui_->deviceComboBox->setEnabled(has_device);
     
     if (has_file) {
         QFileInfo file_info(selected_file_path_);
-        selected_file_label_->setText(file_info.fileName());
-        selected_file_label_->setStyleSheet("QLabel { color: black; font-style: normal; }");
-        selected_file_label_->setToolTip(selected_file_path_);
+        ui_->selectedFileLabel->setText(file_info.fileName());
+        ui_->selectedFileLabel->setStyleSheet("QLabel { color: #4CAF50; font-style: normal; font-weight: bold; }");
+    } else {
+        ui_->selectedFileLabel->setText("No file selected");
+        ui_->selectedFileLabel->setStyleSheet("QLabel { color: #888; font-style: italic; }");
     }
+    
+    ui_->progressBar->setVisible(upload_in_progress_);
+    ui_->cancelButton->setVisible(upload_in_progress_);
+    
+    qCDebug(canopyGui) << "UI state updated - File:" << has_file << "Device:" << has_device << "Upload:" << can_upload;
 }
 
 void MainWindow::startDeviceDiscovery() {
-    device_combo_->clear();
-    device_combo_->addItem("Scanning for devices...");
-    device_combo_->setEnabled(false);
+    ui_->deviceComboBox->clear();
+    ui_->deviceComboBox->addItem("Scanning for devices...");
+    ui_->statusTextEdit->append(QString("[%1] Starting device discovery...").arg(QTime::currentTime().toString()));
     
-    // Start device discovery (single scan)
     device_discovery_->startDiscovery();
     
-    // After a brief delay, check if we found any devices
-    QTimer::singleShot(1000, this, [this]() {
-        if (device_combo_->count() == 1 && device_combo_->itemText(0) == "Scanning for devices...") {
-            device_combo_->clear();
-            device_combo_->addItem("No serial devices found");
-            device_combo_->setEnabled(false);
-        }
+    // Give discovery a moment to complete, then finalize the UI
+    QTimer::singleShot(500, this, [this]() {
+        finalizeDeviceDiscovery();
     });
-    
-    qCInfo(canopyGui) << "Device discovery started";
 }
 
 void MainWindow::onSelectFileClicked() {
+    QString initial_dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (!selected_file_path_.isEmpty()) {
+        initial_dir = QDir(selected_file_path_).absolutePath();
+    }
+    
     QString file_path = QFileDialog::getOpenFileName(
         this,
         "Select Bytecode File",
-        QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
-        "Bytecode Files (*.bin *.hex *.elf);;All Files (*.*)"
+        initial_dir,
+        "All Files (*);;Binary Files (*.bin *.hex *.elf)"
     );
     
     if (!file_path.isEmpty()) {
         selected_file_path_ = file_path;
+        ui_->statusTextEdit->append(QString("[%1] Selected file: %2").arg(QTime::currentTime().toString(), QFileInfo(file_path).fileName()));
         updateUIState();
-        
-        // Update advanced tab with file info
-        QFileInfo file_info(file_path);
-        QString info_text = QString(
-            "File: %1\n"
-            "Size: %2 bytes\n"
-            "Modified: %3\n"
-            "Path: %4"
-        ).arg(file_info.fileName())
-         .arg(file_info.size())
-         .arg(file_info.lastModified().toString())
-         .arg(file_info.absoluteFilePath());
-        
-        bytecode_info_text_->setPlainText(info_text);
-        
-        qCInfo(canopyGui) << "Selected file:" << file_path;
     }
 }
 
 void MainWindow::onRefreshDevicesClicked() {
+    ui_->statusTextEdit->append(QString("[%1] Refreshing devices...").arg(QTime::currentTime().toString()));
     startDeviceDiscovery();
 }
 
 void MainWindow::onUploadClicked() {
-    if (selected_file_path_.isEmpty() || device_combo_->count() == 0 || 
-        device_combo_->currentText() == "Scanning for devices...") {
-        QMessageBox::warning(this, "Upload Error", "Please select a bytecode file and target device.");
+    if (selected_file_path_.isEmpty()) {
+        QMessageBox::warning(this, "No File Selected", "Please select a bytecode file first.");
         return;
     }
     
-    QString selected_device = device_combo_->currentData().toString();
+    if (ui_->deviceComboBox->count() <= 1) {
+        QMessageBox::warning(this, "No Device Selected", "Please select a target device first.");
+        return;
+    }
+    
+    QString selected_device = ui_->deviceComboBox->currentData().toString();
     if (selected_device.isEmpty()) {
-        QMessageBox::warning(this, "Upload Error", "Please select a valid device.");
-        return;
+        selected_device = ui_->deviceComboBox->currentText();
     }
     
-    upload_in_progress_ = true;
-    updateUIState();
+    ui_->statusTextEdit->append(QString("[%1] Starting upload to device: %2").arg(QTime::currentTime().toString(), selected_device));
+    ui_->statusbar->showMessage("Uploading...");
     
-    status_label_->setText("Connecting to device...");
-    progress_bar_->setValue(0);
-    
-    // First, try handshake with selected device
-    qCInfo(canopyGui) << "Attempting handshake with device:" << selected_device;
-    
+    // Test handshake first
     auto handshake_result = protocol_client_->handshake(selected_device);
     if (!handshake_result.has_value()) {
-        upload_in_progress_ = false;
-        updateUIState();
-        
         QMessageBox::critical(this, "Connection Failed", 
             QString("Failed to connect to device %1:\n%2\n\nSuggestion: %3")
                 .arg(selected_device)
                 .arg(handshake_result.error().message)
                 .arg(handshake_result.error().recovery_suggestion));
-        
-        status_label_->setText("Connection failed");
+        ui_->statusbar->showMessage("Connection failed");
         return;
     }
     
-    // Handshake successful, proceed with upload
-    status_label_->setText("Device connected - reading bytecode file...");
-    progress_bar_->setValue(10);
-    
-    qCInfo(canopyGui) << "Handshake successful with" << selected_device 
-                     << "- Version:" << handshake_result.value().version;
+    ui_->statusTextEdit->append(QString("[%1] ✅ Handshake successful: %2").arg(QTime::currentTime().toString(), handshake_result.value().version));
     
     // Read bytecode file
     QFile file(selected_file_path_);
     if (!file.open(QIODevice::ReadOnly)) {
-        upload_in_progress_ = false;
-        updateUIState();
-        
-        QMessageBox::critical(this, "File Error", 
-            QString("Failed to open bytecode file: %1").arg(file.errorString()));
-        status_label_->setText("File read failed");
+        QMessageBox::critical(this, "File Error", QString("Could not read file: %1").arg(file.errorString()));
+        ui_->statusbar->showMessage("File error");
         return;
     }
     
     QByteArray file_data = file.readAll();
-    file.close();
-    
-    if (file_data.isEmpty()) {
-        upload_in_progress_ = false;
-        updateUIState();
-        
-        QMessageBox::critical(this, "File Error", "Bytecode file is empty");
-        status_label_->setText("File is empty");
-        return;
-    }
-    
-    // Convert to std::vector for protocol client
     std::vector<uint8_t> bytecode_data(file_data.begin(), file_data.end());
     
-    status_label_->setText("Starting upload...");
-    progress_bar_->setValue(15);
+    ui_->statusTextEdit->append(QString("[%1] File loaded: %2 bytes").arg(QTime::currentTime().toString()).arg(bytecode_data.size()));
     
-    // Start actual upload in separate thread to avoid blocking UI
+    upload_in_progress_ = true;
+    updateUIState();
+    
+    // Perform upload after small delay to ensure UI updates
     QTimer::singleShot(100, this, [this, selected_device, bytecode_data]() {
         performUpload(selected_device, bytecode_data);
     });
 }
 
-void MainWindow::performUpload(const QString& device_path, const std::vector<uint8_t>& bytecode_data) {
-    qCInfo(canopyGui) << "Performing upload to" << device_path << "with" << bytecode_data.size() << "bytes";
-    
-    // Call the actual upload method from ProtocolClient
-    auto upload_result = protocol_client_->uploadBytecode(device_path, bytecode_data);
-    
-    if (upload_result.has_value()) {
-        // Upload successful
-        const auto& result = upload_result.value();
-        onUploadComplete(result.success, result.message);
-    } else {
-        // Upload failed
-        const auto& error = upload_result.error();
-        onUploadComplete(false, QString("%1\n\nSuggestion: %2")
-            .arg(error.message)
-            .arg(error.recovery_suggestion));
-    }
-}
-
 void MainWindow::onCancelUploadClicked() {
-    if (protocol_client_) {
-        protocol_client_->cancelUpload();
-    }
-    
+    ui_->statusTextEdit->append(QString("[%1] Upload cancelled by user").arg(QTime::currentTime().toString()));
     upload_in_progress_ = false;
     updateUIState();
+    ui_->statusbar->showMessage("Upload cancelled");
+}
+
+void MainWindow::performUpload(const QString& device_path, const std::vector<uint8_t>& bytecode_data) {
+    auto start_time = QTime::currentTime();
     
-    status_label_->setText("Upload cancelled");
-    progress_bar_->setValue(0);
+    // Upload the bytecode
+    auto upload_result = protocol_client_->uploadBytecode(device_path, bytecode_data);
     
-    qCInfo(canopyGui) << "Upload cancelled by user";
+    auto end_time = QTime::currentTime();
+    auto duration = start_time.msecsTo(end_time);
+    
+    upload_in_progress_ = false;
+    
+    if (upload_result.has_value()) {
+        ui_->statusTextEdit->append(QString("[%1] ✅ Upload completed successfully in %2ms").arg(QTime::currentTime().toString()).arg(duration));
+        ui_->statusbar->showMessage("Upload completed successfully");
+        ui_->progressBar->setValue(100);
+        
+        QMessageBox::information(this, "Upload Complete", 
+            QString("Bytecode uploaded successfully to %1\n\nTime taken: %2ms\nBytes transferred: %3")
+                .arg(device_path)
+                .arg(duration)
+                .arg(bytecode_data.size()));
+    } else {
+        ui_->statusTextEdit->append(QString("[%1] ❌ Upload failed: %2").arg(QTime::currentTime().toString(), upload_result.error().message));
+        ui_->statusbar->showMessage("Upload failed");
+        
+        QMessageBox::critical(this, "Upload Failed", 
+            QString("Upload failed:\n%1\n\nSuggestion: %2")
+                .arg(upload_result.error().message)
+                .arg(upload_result.error().recovery_suggestion));
+    }
+    
+    updateUIState();
 }
 
 void MainWindow::onUploadProgress(int percentage, const QString& stage) {
-    progress_bar_->setValue(percentage);
-    status_label_->setText(stage);
-    
-    // Log to advanced tab
-    QString log_entry = QString("[%1] %2% - %3\n")
-        .arg(QTime::currentTime().toString())
-        .arg(percentage)
-        .arg(stage);
-    protocol_log_text_->append(log_entry);
+    ui_->progressBar->setValue(percentage);
+    ui_->statusbar->showMessage(QString("Uploading... %1% (%2)").arg(percentage).arg(stage));
+    ui_->statusTextEdit->append(QString("[%1] Progress: %2% - %3").arg(QTime::currentTime().toString()).arg(percentage).arg(stage));
 }
 
 void MainWindow::onUploadComplete(bool success, const QString& message) {
     upload_in_progress_ = false;
-    updateUIState();
     
     if (success) {
-        progress_bar_->setValue(100);
-        status_label_->setText("Upload completed successfully");
-        statusBar()->showMessage("Upload completed", 5000);
-        
-        QMessageBox::information(this, "Upload Complete", message);
+        ui_->statusbar->showMessage("Upload completed successfully");
+        ui_->statusTextEdit->append(QString("[%1] ✅ %2").arg(QTime::currentTime().toString(), message));
     } else {
-        progress_bar_->setValue(0);
-        status_label_->setText("Upload failed");
-        statusBar()->showMessage("Upload failed", 5000);
-        
-        QMessageBox::critical(this, "Upload Failed", message);
+        ui_->statusbar->showMessage("Upload failed");
+        ui_->statusTextEdit->append(QString("[%1] ❌ %2").arg(QTime::currentTime().toString(), message));
     }
     
-    QString log_entry = QString("[%1] Upload %2: %3\n")
-        .arg(QTime::currentTime().toString())
-        .arg(success ? "COMPLETED" : "FAILED")
-        .arg(message);
-    protocol_log_text_->append(log_entry);
-    
-    qCInfo(canopyGui) << "Upload completed:" << success << message;
+    updateUIState();
+}
+
+void MainWindow::finalizeDeviceDiscovery() {
+    // Check if any devices were found
+    if (ui_->deviceComboBox->count() == 1 && ui_->deviceComboBox->itemText(0).contains("Scanning")) {
+        // No devices found, update the message
+        ui_->deviceComboBox->clear();
+        ui_->deviceComboBox->addItem("No devices found");
+        ui_->statusTextEdit->append(QString("[%1] Device discovery completed - no devices found").arg(QTime::currentTime().toString()));
+    } else {
+        // Devices were found, just update the status
+        int device_count = ui_->deviceComboBox->count();
+        if (ui_->deviceComboBox->itemText(0).contains("Scanning")) {
+            device_count--; // Don't count the "Scanning..." item
+        }
+        ui_->statusTextEdit->append(QString("[%1] Device discovery completed - %2 device(s) found").arg(QTime::currentTime().toString()).arg(device_count));
+    }
+    updateUIState();
 }
 
 void MainWindow::onDeviceDiscovered(const DeviceInfo& device) {
-    // Clear "Scanning..." message on first device
-    if (device_combo_->count() == 1 && device_combo_->itemText(0) == "Scanning for devices...") {
-        device_combo_->clear();
+    // Remove "Scanning..." item if it's the first device
+    if (ui_->deviceComboBox->count() == 1 && ui_->deviceComboBox->itemText(0).contains("Scanning")) {
+        ui_->deviceComboBox->clear();
     }
     
-    QString display_text = QString("%1 (%2)").arg(device.device_path, device.version);
-    device_combo_->addItem(display_text, device.device_path);
-    device_combo_->setEnabled(true);
-    updateUIState();
-    
-    qCInfo(canopyGui) << "Device discovered:" << device.device_path << device.version;
+    // Add device to combo box without logging individual devices
+    QString display_text = QString("%1 (%2)").arg(device.description, device.device_path);
+    ui_->deviceComboBox->addItem(display_text, device.device_path);
 }
 
 } // namespace canopy

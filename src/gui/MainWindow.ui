@@ -1,0 +1,509 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>900</width>
+    <height>700</height>
+   </rect>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>800</width>
+    <height>600</height>
+   </size>
+  </property>
+  <property name="windowTitle">
+   <string>Canopy - CockpitVM Bytecode Uploader</string>
+  </property>
+  <property name="windowIcon">
+   <iconset resource="../../resources/canopy.qrc">
+    <normaloff>:/icons/canopy-icon.svg</normaloff>:/icons/canopy-icon.svg</iconset>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <property name="spacing">
+     <number>12</number>
+    </property>
+    <property name="leftMargin">
+     <number>16</number>
+    </property>
+    <property name="topMargin">
+     <number>16</number>
+    </property>
+    <property name="rightMargin">
+     <number>16</number>
+    </property>
+    <property name="bottomMargin">
+     <number>16</number>
+    </property>
+    <item>
+     <widget class="QTabWidget" name="tabWidget">
+      <property name="currentIndex">
+       <number>0</number>
+      </property>
+      <property name="tabsClosable">
+       <bool>false</bool>
+      </property>
+      <widget class="QWidget" name="simpleTab">
+       <attribute name="title">
+        <string>&amp;Simple</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="simpleTabLayout">
+        <property name="spacing">
+         <number>16</number>
+        </property>
+        <property name="leftMargin">
+         <number>20</number>
+        </property>
+        <property name="topMargin">
+         <number>20</number>
+        </property>
+        <property name="rightMargin">
+         <number>20</number>
+        </property>
+        <property name="bottomMargin">
+         <number>20</number>
+        </property>
+        <item>
+         <widget class="QGroupBox" name="fileGroupBox">
+          <property name="title">
+           <string>Bytecode File</string>
+          </property>
+          <property name="styleSheet">
+           <string>QGroupBox {
+    font-weight: bold;
+    border: 2px solid #555;
+    border-radius: 8px;
+    margin-top: 1ex;
+    padding-top: 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px 0 5px;
+}</string>
+          </property>
+          <layout class="QHBoxLayout" name="fileLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>16</number>
+           </property>
+           <property name="topMargin">
+            <number>16</number>
+           </property>
+           <property name="rightMargin">
+            <number>16</number>
+           </property>
+           <property name="bottomMargin">
+            <number>16</number>
+           </property>
+           <item>
+            <widget class="QPushButton" name="selectFileButton">
+             <property name="text">
+              <string>Select File...</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources/canopy.qrc">
+               <normaloff>:/icons/file.svg</normaloff>:/icons/file.svg</iconset>
+             </property>
+             <property name="iconSize">
+              <size>
+               <width>20</width>
+               <height>20</height>
+              </size>
+             </property>
+             <property name="styleSheet">
+              <string>QPushButton {
+    font-weight: bold;
+    padding: 10px 16px;
+    border-radius: 6px;
+    border: 1px solid #666;
+}
+QPushButton:hover {
+    background-color: #4a4a4a;
+}</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="selectedFileLabel">
+             <property name="text">
+              <string>No file selected</string>
+             </property>
+             <property name="styleSheet">
+              <string>QLabel {
+    color: #888;
+    font-style: italic;
+    padding: 8px;
+}</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="deviceGroupBox">
+          <property name="title">
+           <string>Target Device</string>
+          </property>
+          <property name="styleSheet">
+           <string>QGroupBox {
+    font-weight: bold;
+    border: 2px solid #555;
+    border-radius: 8px;
+    margin-top: 1ex;
+    padding-top: 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px 0 5px;
+}</string>
+          </property>
+          <layout class="QHBoxLayout" name="deviceLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>16</number>
+           </property>
+           <property name="topMargin">
+            <number>16</number>
+           </property>
+           <property name="rightMargin">
+            <number>16</number>
+           </property>
+           <property name="bottomMargin">
+            <number>16</number>
+           </property>
+           <item>
+            <widget class="QComboBox" name="deviceComboBox">
+             <property name="styleSheet">
+              <string>QComboBox {
+    padding: 8px 12px;
+    padding-right: 25px;
+    border: 1px solid #666;
+    border-radius: 4px;
+    min-width: 200px;
+    background-color: #353535;
+}
+QComboBox:hover {
+    background-color: #4a4a4a;
+    border-color: #888;
+}
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 20px;
+    border: none;
+    background: transparent;
+}
+QComboBox::down-arrow {
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #aaa;
+}
+QComboBox::down-arrow:hover {
+    border-top-color: #fff;
+}
+QComboBox QAbstractItemView {
+    border: 1px solid #666;
+    background-color: #353535;
+    selection-background-color: #4CAF50;
+    border-radius: 4px;
+}</string>
+             </property>
+             <item>
+              <property name="text">
+               <string>Scanning for devices...</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="refreshDevicesButton">
+             <property name="text">
+              <string>Refresh</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../../resources/canopy.qrc">
+               <normaloff>:/icons/refresh.svg</normaloff>:/icons/refresh.svg</iconset>
+             </property>
+             <property name="iconSize">
+              <size>
+               <width>18</width>
+               <height>18</height>
+              </size>
+             </property>
+             <property name="styleSheet">
+              <string>QPushButton {
+    font-weight: bold;
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid #666;
+}
+QPushButton:hover {
+    background-color: #4a4a4a;
+}</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="uploadGroupBox">
+          <property name="title">
+           <string>Upload</string>
+          </property>
+          <property name="styleSheet">
+           <string>QGroupBox {
+    font-weight: bold;
+    border: 2px solid #555;
+    border-radius: 8px;
+    margin-top: 1ex;
+    padding-top: 10px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px 0 5px;
+}</string>
+          </property>
+          <layout class="QVBoxLayout" name="uploadLayout">
+           <property name="spacing">
+            <number>12</number>
+           </property>
+           <property name="leftMargin">
+            <number>16</number>
+           </property>
+           <property name="topMargin">
+            <number>16</number>
+           </property>
+           <property name="rightMargin">
+            <number>16</number>
+           </property>
+           <property name="bottomMargin">
+            <number>16</number>
+           </property>
+           <item>
+            <layout class="QHBoxLayout" name="buttonLayout">
+             <item>
+              <widget class="QPushButton" name="uploadButton">
+               <property name="enabled">
+                <bool>false</bool>
+               </property>
+               <property name="text">
+                <string>Upload Bytecode</string>
+               </property>
+               <property name="icon">
+                <iconset resource="../../resources/canopy.qrc">
+                 <normaloff>:/icons/upload.svg</normaloff>:/icons/upload.svg</iconset>
+               </property>
+               <property name="iconSize">
+                <size>
+                 <width>22</width>
+                 <height>22</height>
+                </size>
+               </property>
+               <property name="styleSheet">
+                <string>QPushButton {
+    font-weight: bold;
+    font-size: 14px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: 2px solid #4CAF50;
+    background-color: #45a049;
+    color: white;
+}
+QPushButton:enabled:hover {
+    background-color: #4CAF50;
+}
+QPushButton:disabled {
+    background-color: #666;
+    border-color: #666;
+    color: #aaa;
+}</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="cancelButton">
+               <property name="text">
+                <string>Cancel</string>
+               </property>
+               <property name="styleSheet">
+                <string>QPushButton {
+    font-weight: bold;
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: 2px solid #f44336;
+    background-color: #d32f2f;
+    color: white;
+}
+QPushButton:hover {
+    background-color: #f44336;
+}</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <spacer name="horizontalSpacer">
+               <property name="orientation">
+                <enum>Qt::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>40</width>
+                 <height>20</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QProgressBar" name="progressBar">
+             <property name="value">
+              <number>0</number>
+             </property>
+             <property name="styleSheet">
+              <string>QProgressBar {
+    border: 1px solid #666;
+    border-radius: 6px;
+    text-align: center;
+    padding: 2px;
+    height: 24px;
+}
+QProgressBar::chunk {
+    background-color: #4CAF50;
+    border-radius: 4px;
+}</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QTextEdit" name="statusTextEdit">
+          <property name="maximumSize">
+           <size>
+            <width>16777215</width>
+            <height>150</height>
+           </size>
+          </property>
+          <property name="styleSheet">
+           <string>QTextEdit {
+    border: 1px solid #666;
+    border-radius: 6px;
+    padding: 8px;
+    background-color: #2b2b2b;
+    font-family: "Consolas", "Monaco", "Courier New", monospace;
+    font-size: 11px;
+}
+QScrollBar:vertical {
+    border: 1px solid #666;
+    background: #404040;
+    width: 12px;
+    border-radius: 6px;
+}</string>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+          <property name="placeholderText">
+           <string>Status messages will appear here...</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="verticalSpacer">
+          <property name="orientation">
+           <enum>Qt::Vertical</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>20</width>
+            <height>40</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="advancedTab">
+       <attribute name="title">
+        <string>&amp;Advanced</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="advancedTabLayout">
+        <item>
+         <widget class="QLabel" name="advancedLabel">
+          <property name="text">
+           <string>Advanced features coming in CANOPY-4...</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignCenter</set>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>900</width>
+     <height>22</height>
+    </rect>
+   </property>
+   <widget class="QMenu" name="menuFile">
+    <property name="title">
+     <string>&amp;File</string>
+    </property>
+    <addaction name="actionSelectFile"/>
+   </widget>
+   <widget class="QMenu" name="menuHelp">
+    <property name="title">
+     <string>&amp;Help</string>
+    </property>
+    <addaction name="actionAbout"/>
+   </widget>
+   <addaction name="menuFile"/>
+   <addaction name="menuHelp"/>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+  <action name="actionSelectFile">
+   <property name="icon">
+    <iconset resource="../../resources/canopy.qrc">
+     <normaloff>:/icons/file.svg</normaloff>:/icons/file.svg</iconset>
+   </property>
+   <property name="text">
+    <string>&amp;Select Bytecode File...</string>
+   </property>
+  </action>
+  <action name="actionAbout">
+   <property name="text">
+    <string>&amp;About</string>
+   </property>
+  </action>
+ </widget>
+ <resources>
+  <include location="../resources/canopy.qrc"/>
+ </resources>
+ <connections/>
+</ui>

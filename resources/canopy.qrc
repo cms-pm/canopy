@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<RCC>
+    <qresource prefix="/">
+        <file>icons/canopy-icon.svg</file>
+        <file>icons/canopy-16.png</file>
+        <file>icons/canopy-32.png</file>
+        <file>icons/canopy-48.png</file>
+        <file>icons/canopy-64.png</file>
+        <file>icons/upload.svg</file>
+        <file>icons/refresh.svg</file>
+        <file>icons/file.svg</file>
+    </qresource>
+</RCC>

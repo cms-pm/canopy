@@ -13,6 +13,7 @@
 
 QT_BEGIN_NAMESPACE
 class QFileDialog;
+namespace Ui { class MainWindow; }
 QT_END_NAMESPACE
 
 namespace canopy {
@@ -47,28 +48,13 @@ private slots:
 
 private:
     void setupUI();
-    void setupSimpleTab();
-    void setupAdvancedTab();
     void updateUIState();
     void startDeviceDiscovery();
+    void finalizeDeviceDiscovery();
     void performUpload(const QString& device_path, const std::vector<uint8_t>& bytecode_data);
     
-    // UI Components - Core
-    QTabWidget* tab_widget_;
-    
-    // UI Components - Simple Tab
-    QPushButton* select_file_button_;
-    QLabel* selected_file_label_;
-    QComboBox* device_combo_;
-    QPushButton* refresh_devices_button_;
-    QPushButton* upload_button_;
-    QPushButton* cancel_button_;
-    QProgressBar* progress_bar_;
-    QLabel* status_label_;
-    
-    // UI Components - Advanced Tab
-    QTextEdit* bytecode_info_text_;
-    QTextEdit* protocol_log_text_;
+    // UI Form
+    Ui::MainWindow* ui_;
     
     // Core Components
     std::unique_ptr<ProtocolClient> protocol_client_;

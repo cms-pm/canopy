@@ -18,6 +18,7 @@ int main(int argc, char *argv[])
     app.setApplicationDisplayName("Canopy - CockpitVM Bytecode Uploader");
     app.setOrganizationName("CockpitVM");
     app.setOrganizationDomain("cockpitvm.local");
+    app.setWindowIcon(QIcon(":/icons/canopy-icon.svg"));
     
     // Configure logging
     QLoggingCategory::setFilterRules("canopy.*.debug=true");

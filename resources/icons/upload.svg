@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <g fill="#4caf50" stroke="#4caf50" stroke-width="1.5">
+    <!-- Upload arrow -->
+    <polygon points="12,3 8,7 10,7 10,15 14,15 14,7 16,7" fill="#4caf50"/>
+    
+    <!-- Base line -->
+    <line x1="4" y1="20" x2="20" y2="20" stroke-width="2"/>
+  </g>
+</svg>
