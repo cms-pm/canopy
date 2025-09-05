@@ -2,6 +2,9 @@
 #include "ui_MainWindow.h"
 #include "protocol/ProtocolClient.h"
 #include "hardware/DeviceDiscovery.h"
+#include "gui/BytecodeAnalysisPane.h"
+#include "gui/ProtocolInspectorPane.h"
+#include "gui/DeviceInformationPane.h"
 
 #include <QApplication>
 #include <QFileDialog>
@@ -317,7 +320,7 @@ void MainWindow::onDeviceDiscovered(const DeviceInfo& device) {
 }
 
 void MainWindow::setupAdvancedTab() {
-    // Initialize the Advanced tab panes by finding them from the UI
+    // Initialize the Advanced tab panes
     bytecode_pane_ = new BytecodeAnalysisPane();
     protocol_pane_ = new ProtocolInspectorPane();  
     device_pane_ = new DeviceInformationPane();
@@ -330,6 +333,9 @@ void MainWindow::setupAdvancedTab() {
         bytecode_pane_->setParent(advancedTab);
         protocol_pane_->setParent(advancedTab);
         device_pane_->setParent(advancedTab);
+        
+        // Set UI elements for bytecode pane
+        bytecode_pane_->setUIElements(ui_->bytecodeTreeWidget, ui_->bytecodeMetadataLabel, ui_->bytecodeInstructionsLabel);
         
         // Connect device info pane signals
         connect(device_pane_, &DeviceInformationPane::queryRequested,
