@@ -22,9 +22,8 @@ ProtocolClient::ProtocolClient(QObject* parent)
 }
 
 ProtocolClient::~ProtocolClient() {
-    if (frame_parser_) {
-        qCInfo(canopyProtocol) << "Cleaning up protocol client resources";
-    }
+    qCInfo(canopyProtocol) << "Destroying ProtocolClient - cleaning up resources";
+    cleanupConnection();
 }
 
 std::expected<HandshakeResponse, ProtocolError> 
@@ -275,6 +274,9 @@ ProtocolClient::uploadBytecode(const QString& device_path, const std::vector<uin
     
     emit uploadProgress(100, "Upload complete - Oracle protocol successful");
     
+    // Clean up connection resources after successful upload
+    cleanupConnection();
+    
     UploadResult result{
         .success = true,
         .message = QString("Oracle protocol upload successful: %1 bytes in %2ms").arg(bytecode_data.size()).arg(duration.count()),
@@ -289,6 +291,9 @@ ProtocolClient::uploadBytecode(const QString& device_path, const std::vector<uin
 void ProtocolClient::cancelUpload() {
     cancel_requested_ = true;
     qCInfo(canopyProtocol) << "Upload cancellation requested";
+    
+    // Clean up connection when upload is cancelled
+    cleanupConnection();
 }
 
 std::expected<void, ProtocolError> ProtocolClient::prepareFlash(size_t bytecode_size) {
@@ -790,6 +795,25 @@ uint32_t ProtocolClient::calculateDataCrc32(const std::string& data) {
     }
     
     return crc ^ 0xFFFFFFFF;
+}
+
+void ProtocolClient::cleanupConnection() {
+    qCInfo(canopyProtocol) << "Cleaning up protocol client connection resources";
+    
+    // Reset frame parser (this will close the serial port via RAII)
+    if (frame_parser_) {
+        frame_parser_.reset();
+        qCInfo(canopyProtocol) << "Frame parser reset - serial connection closed via RAII";
+    }
+    
+    // Reset current device tracking
+    current_device_.clear();
+    current_upload_size_ = 0;
+    
+    // Reset cancellation flag for next upload
+    cancel_requested_.store(false);
+    
+    qCDebug(canopyProtocol) << "Protocol client resources cleaned up";
 }
 
 } // namespace canopy

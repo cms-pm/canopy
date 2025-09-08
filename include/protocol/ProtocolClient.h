@@ -155,6 +155,11 @@ private:
      */
     uint32_t calculateDataCrc32(const std::string& data);
     
+    /**
+     * Clean up serial connection and session resources.
+     */
+    void cleanupConnection();
+    
     std::unique_ptr<UniversalFrameParser> frame_parser_;
     std::atomic<bool> cancel_requested_{false};
     QString current_device_;

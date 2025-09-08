@@ -1,93 +1,167 @@
 # Canopy - CockpitVM Bytecode Uploader GUI
 
-**Project**: C++ Qt6 GUI application for CockpitVM bytecode uploading  
-**Architecture**: C++ with RAII resource management + Oracle library integration  
-**Target**: Embedded developers requiring bytecode deployment tools
+<div align="center">
 
-## Project Overview
+![Canopy Logo](resources/icons/canopy-icon.svg)
 
-Canopy provides a GUI interface for uploading bytecode to CockpitVM hardware targets. Built using the Oracle bootloader client components, it focuses on reliable bytecode deployment with clear user feedback.
+[![Qt](https://img.shields.io/badge/Qt-6.x-green.svg)](https://www.qt.io/)
+[![C++](https://img.shields.io/badge/C++-23-blue.svg)](https://en.cppreference.com/w/cpp/23)
+[![CockpitVM](https://img.shields.io/badge/CockpitVM-4.6.3-orange.svg)](../cockpit/)
+[![Platform](https://img.shields.io/badge/Platform-STM32G4-red.svg)](https://www.st.com/en/microcontrollers-microprocessors/stm32g4-series.html)
+[![License](https://img.shields.io/badge/License-TBD-lightgrey.svg)](#)
 
-### Key Features
-- Hardware discovery and CockpitVM device identification
-- Bytecode upload with progress indication
-- Protocol diagnostics for troubleshooting
-- Extensible architecture for future hardware support
+**Professional GUI application for reliable CockpitVM firmware uploads with comprehensive diagnostics**
 
-### Architecture Design
-- **RAII Resource Management**: Automatic cleanup of serial connections
-- **Oracle Library Integration**: Reuse of existing frame parser and protocol components
-- **Exception Safety**: Structured error handling
-- **Single Executable**: Minimal dependencies
+</div>
 
-## Directory Structure
+## Overview
 
+Canopy is a Qt6-based desktop application that provides a robust, user-friendly interface for uploading bytecode to CockpitVM-enabled devices. Built with enterprise-grade reliability and extensibility in mind, it demonstrates modern C++ GUI development practices and embedded systems integration.
+
+### Key Technical Achievements
+
+- **Advanced UI Architecture**: Progressive disclosure design with Simple/Advanced tab structure
+- **Protocol Integration**: Direct reuse of validated CockpitVM Oracle libraries via symbolic linking
+- **Enhanced Diagnostics**: Real-time protocol frame capture with comprehensive error reporting  
+- **Professional Qt6 Implementation**: Resource system, custom widgets, RAII patterns
+- **Device Discovery**: Robust serial port enumeration with CockpitVM handshake identification
+- **Error Recovery**: Comprehensive timeout handling and user guidance systems
+
+## Current Development Status
+
+**Phase**: CANOPY-1.4.x - Advanced Diagnostics Framework  
+**Branch**: `main` (production-ready foundation)  
+**Architecture**: Validated Qt6 + C++23 with Oracle library integration
+
+### Completed Milestones
+
+- ✅ **CANOPY-1.1**: Build system & Oracle integration with symbolic linking architecture
+- ✅ **CANOPY-1.3**: Professional UI implementation with Qt Designer and resource system
+- ✅ **CANOPY-1.4.1**: Advanced tab framework with progressive disclosure
+- ✅ **CANOPY-1.4.2**: Enhanced bytecode analysis pane with hex viewer
+- ✅ **CANOPY-1.4.3**: Protocol inspector with real-time frame capture
+- ✅ **Enhanced Bootloader Protocol V2.0**: Complete A1/A2/B session architecture
+
+### In Development
+
+- 🔨 **Device Information Browser**: STM32G4 hardware integration and flash readback
+- 🔨 **Background Processing**: QThread-based upload workflow with progress reporting
+- 📋 **Hardware Integration**: Enhanced CockpitVM device communication protocols
+
+## Architecture Highlights
+
+### Technical Design Decisions
+
+```cpp
+// RAII Resource Management
+class ProtocolClient {
+    std::unique_ptr<QSerialPort> serial_port_;
+    std::expected<UploadResult, ProtocolError> uploadBytecode();
+};
+
+// Progressive Disclosure UI
+class MainWindow {
+    SimpleBytecodePane* simple_pane_;    // Entry-level workflow
+    AdvancedDiagnosticPane* advanced_pane_; // Power-user features
+};
 ```
-canopy_gui/
-├── src/                    # C++ source files
-│   ├── main/              # Application entry point
-│   ├── gui/               # Qt6 GUI components  
-│   ├── protocol/          # Protocol integration layer
-│   └── hardware/          # Hardware discovery and management
-├── include/               # Public header files
-├── shared_libs/          # Oracle library integration
-│   ├── frame_parser/     # Universal frame parser from Oracle
-│   └── protocol_client/  # Protocol client components
-├── resources/            # Qt resources (UI files, icons, etc.)
-├── tests/                # Unit and integration tests
-├── docs/                 # Project documentation
-└── build/                # Build artifacts (gitignored)
-```
 
-## Development Phases
+### Integration Strategy
 
-### Phase CANOPY-1: Foundation (C++ + Qt6)
-- CANOPY-1.1: Build system and Oracle library integration
-- CANOPY-1.2: Core protocol client with RAII resource management  
-- CANOPY-1.3: Basic Qt6 GUI framework
-- CANOPY-1.4: Threading architecture with exception safety
+- **Oracle Library Reuse**: Direct C++ integration via `../cockpit` symbolic link
+- **Frame Parser Integration**: Universal parser for protocol-level debugging
+- **Qt6 Modern Practices**: Signals/slots, resource system, designer workflows
+- **Error Handling**: `std::expected` for explicit error propagation
 
-### Phase CANOPY-2: Hardware & Communication
-- CANOPY-2.1: Device discovery and enumeration
-- CANOPY-2.2: CockpitVM device identification via handshake
-- CANOPY-2.3: Connection management with error handling
+## Enhanced Bootloader Protocol V2.0
 
-### Phase CANOPY-3: Upload Workflow
-- CANOPY-3.1: Bytecode file validation and parsing
-- CANOPY-3.2: Upload progress indication and cancellation
-- CANOPY-3.3: Result reporting with error guidance
+A significant technical contribution is the design and specification of the Enhanced Bootloader Protocol V2.0, featuring:
 
-### Phase CANOPY-4: Advanced Features
-- CANOPY-4.1: Advanced diagnostics panel
-- CANOPY-4.2: Protocol frame analysis display
-- CANOPY-4.3: Extensibility framework
+- **A1/A2/B Session Architecture**: Clean separation of device info, flash read, and programming operations
+- **STM32G4 Hardware Integration**: 64-bit alignment, bounds checking, verification
+- **Mealy-Moore State Machine**: Deterministic protocol flow with command-descriptive states
+- **Protobuf Messaging**: Structured communication with comprehensive error recovery
 
-## Build Requirements
+## Quick Start
 
-- **Qt6**: Core, Widgets, SerialPort modules
-- **CMake**: 3.20+ for Qt6 integration
-- **C++20**: For modern language features
-- **Compiler**: GCC 11+ or Clang 13+ with C++20 support
+### Prerequisites
+- Qt6 (Core, Widgets, SerialPort)
+- CMake 3.20+
+- C++23 compatible compiler
+- CockpitVM-compatible device
 
-## Oracle Library Dependencies
-
-Canopy integrates with existing Oracle components:
-- `tests/oracle_bootloader/lib/frame_parser_universal.hpp` - Frame parsing
-- Protocol definitions from bootloader specification
-- CRC validation and error handling patterns
-
-## Getting Started
-
+### Build & Run
 ```bash
-cd canopy_gui
-mkdir build && cd build  
-cmake ..
+mkdir build && cd build
+cmake -DCMAKE_BUILD_TYPE=Release ..
 make -j$(nproc)
 ./canopy
 ```
 
+## Project Structure
+
+```
+canopy-gui/
+├── src/gui/                 # Qt6 GUI implementation
+├── src/protocol/            # CockpitVM protocol client
+├── src/diagnostics/         # Frame capture & analysis
+├── include/                 # Public headers
+├── resources/               # Qt resources (icons, UI files)  
+├── shared_libs/            # Oracle library integration
+├── docs/                   # Technical specifications
+└── tests/                  # Unit & integration tests
+```
+
+## Documentation
+
+### Technical Specifications
+- **[Enhanced Bootloader Protocol V2.0](docs/ENHANCED_BOOTLOADER_PROTOCOL_V2_SPECIFICATION.md)**: Complete protocol architecture
+- **[Implementation Guides](docs/)**: Team-specific development guidance
+- **[Advanced Diagnostics Plan](docs/CANOPY-1.4-ADVANCED-DIAGNOSTICS-PLAN.md)**: Framework architecture
+
+### Development Methodology
+- **Phase-based validation**: Each increment demonstrates working functionality
+- **Chunk-based development**: Manageable development cycles with rollback capability  
+- **Technical excellence**: Focus on maintainable, extensible, well-documented code
+
+## Key Learnings & Innovations
+
+### GUI Architecture
+- Progressive disclosure prevents cognitive overload while maintaining power-user access
+- Qt Designer integration enables rapid UI iteration with professional polish
+- Resource system provides scalable asset management for enterprise applications
+
+### Embedded Systems Integration  
+- Symbolic linking enables seamless reuse of validated embedded libraries
+- Frame-level protocol capture provides unprecedented debugging visibility
+- Hardware abstraction facilitates cross-platform device support
+
+### Software Engineering
+- Modern C++23 features (std::expected) improve error handling clarity
+- RAII patterns prevent resource leaks in GUI applications
+- Comprehensive documentation enables effective team collaboration
+
+## Immediate Development Plans
+
+### Short Term (Q4 2025)
+- Complete Device Information Browser pane implementation
+- Enhance background processing with Qt threading
+- Implement comprehensive error recovery workflows
+
+### Medium Term (Q1 2026)
+- Multi-device support and batch operations
+- Advanced protocol analysis and performance metrics
+- Cross-platform deployment (Windows, macOS, Linux)
+
+## Related Projects
+
+- **[CockpitVM](../cockpit/)**: Core hypervisor and Oracle testing framework
+- **[vm-bootloader](../vm-bootloader/)**: STM32G4 bootloader implementation
+
+## Contributing
+
+This project demonstrates production-quality embedded GUI development practices. Contributions welcome from developers interested in Qt6, embedded systems, or protocol design.
+
 ---
 
-**Project Status**: Phase CANOPY-1 Planning  
-**Implementation Language**: C++ with Qt6  
-**Integration Strategy**: Oracle library reuse with RAII patterns
+**Canopy** - Bridging the gap between embedded firmware and modern desktop applications
