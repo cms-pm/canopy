@@ -1,9 +1,14 @@
 #include "gui/ProtocolInspectorPane.h"
+#include "diagnostics/FrameCapture.h"
 #include <QVBoxLayout>
 #include <QTreeWidget>
 #include <QTextEdit>
 #include <QLabel>
 #include <QHeaderView>
+#include <QLoggingCategory>
+#include "bootloader.pb.h"
+
+Q_LOGGING_CATEGORY(canopyProtocolPane, "canopy.protocol.pane")
 
 ProtocolInspectorPane::ProtocolInspectorPane(QWidget* parent)
     : QWidget(parent)
@@ -57,6 +62,7 @@ void ProtocolInspectorPane::displayProtocolSession(const std::vector<RawFrame>& 
     protocol_tree_->clear();
     details_text_->clear();
     parsed_frames_.clear();
+    using_diagnostic_data_ = false;
     
     // Update session label
     session_label_->setText(QString("Session: %1 frames captured").arg(frames.size()));
@@ -95,6 +101,7 @@ void ProtocolInspectorPane::clearSession()
     }
     
     parsed_frames_.clear();
+    using_diagnostic_data_ = false;
 }
 
 void ProtocolInspectorPane::onFrameSelectionChanged()
@@ -104,14 +111,52 @@ void ProtocolInspectorPane::onFrameSelectionChanged()
     QTreeWidgetItem* selectedItem = protocol_tree_->currentItem();
     if (!selectedItem) return;
     
-    // Get frame number from the item data
+    // Get event number from the item data
     bool ok;
-    int frameIndex = selectedItem->data(0, Qt::UserRole).toInt(&ok) - 1;
+    int eventIndex = selectedItem->data(0, Qt::UserRole).toInt(&ok) - 1;
     
-    if (ok && frameIndex >= 0 && frameIndex < static_cast<int>(parsed_frames_.size())) {
-        const ParsedFrame& frame = parsed_frames_[frameIndex];
-        QString details = formatFrameDetails(frame);
-        details_text_->setPlainText(details);
+    // Handle both legacy mock data and real diagnostic events
+    if (ok && eventIndex >= 0 && eventIndex < static_cast<int>(parsed_frames_.size())) {
+        const ParsedFrame& frame = parsed_frames_[eventIndex];
+        
+        if (using_diagnostic_data_) {
+            // Enhanced diagnostic display - simplified version
+            QString details = QString("=== %1 Event Details ===\n\n").arg(frame.frame_type);
+            details += QString("Direction: %1\n").arg(frame.raw.direction);
+            details += QString("Status: %1\n").arg(frame.status);
+            details += QString("Data Length: %1 bytes\n\n").arg(frame.raw.data.size());
+            
+            if (!frame.raw.data.empty()) {
+                details += "Raw Data (Hex):\n";
+                for (size_t i = 0; i < frame.raw.data.size(); ++i) {
+                    if (i % 16 == 0) details += QString("%1: ").arg(i, 4, 16, QChar('0')).toUpper();
+                    details += QString("%1 ").arg(frame.raw.data[i], 2, 16, QChar('0')).toUpper();
+                    if ((i + 1) % 16 == 0) details += "\n";
+                }
+                if (frame.raw.data.size() % 16 != 0) details += "\n\n";
+                
+                // Add ASCII representation
+                details += "ASCII Interpretation:\n";
+                QString ascii_line;
+                for (size_t i = 0; i < frame.raw.data.size(); ++i) {
+                    char c = static_cast<char>(frame.raw.data[i]);
+                    ascii_line += (c >= 32 && c < 127) ? c : '.';
+                    if ((i + 1) % 16 == 0) {
+                        details += ascii_line + "\n";
+                        ascii_line.clear();
+                    }
+                }
+                if (!ascii_line.isEmpty()) {
+                    details += ascii_line + "\n";
+                }
+            }
+            
+            details_text_->setPlainText(details);
+        } else {
+            // Legacy mock data display
+            QString details = formatFrameDetails(frame);
+            details_text_->setPlainText(details);
+        }
     }
 }
 
@@ -337,3 +382,156 @@ QString ProtocolInspectorPane::formatFrameDetails(const ParsedFrame& frame)
     
     return details;
 }
+
+void ProtocolInspectorPane::displayDiagnosticSession(const diagnostics::ObservabilitySession& session)
+{
+    qCInfo(canopyProtocolPane) << "=== displayDiagnosticSession called ===";
+    
+    if (!protocol_tree_ || !details_text_ || !session_label_) {
+        qCWarning(canopyProtocolPane) << "UI elements not initialized - protocol_tree_:" << (protocol_tree_ != nullptr) 
+                                      << "details_text_:" << (details_text_ != nullptr) 
+                                      << "session_label_:" << (session_label_ != nullptr);
+        return; // UI elements not set
+    }
+    
+    // Enable UI elements
+    protocol_tree_->setEnabled(true);
+    details_text_->setEnabled(true);
+    
+    // Clear previous data
+    protocol_tree_->clear();
+    details_text_->clear();
+    parsed_frames_.clear();
+    
+    // Get comprehensive event timeline from diagnostic session
+    auto timeline = session.getTimelineView();
+    qCInfo(canopyProtocolPane) << "Timeline contains" << timeline.size() << "events";
+    
+    // Update session label with comprehensive statistics
+    session_label_->setText(QString("Diagnostic Session: %1 total events (%2 timeline)")
+        .arg(session.getTotalEventCount())
+        .arg(timeline.size()));
+    
+    // Check if we have any events to display
+    if (timeline.empty()) {
+        qCWarning(canopyProtocolPane) << "No timeline events to display - adding placeholder";
+        QTreeWidgetItem* placeholder = new QTreeWidgetItem(protocol_tree_);
+        placeholder->setText(0, "#1");
+        placeholder->setText(1, "No diagnostic data captured");
+        placeholder->setText(2, "Upload may have failed before protocol communication");
+        placeholder->setBackground(0, QColor(255, 255, 200)); // Light yellow
+        details_text_->setText("No diagnostic events were captured during the upload operation.\n\nThis typically means:\n- Upload failed before establishing serial communication\n- No device was connected\n- Serial port could not be opened\n\nTry connecting a CockpitVM device and ensure the serial port is accessible.");
+        return;
+    }
+    
+    // Set flag to indicate we're using diagnostic data
+    using_diagnostic_data_ = true;
+    
+    // Store timeline events in parsed_frames_ using a conversion approach
+    parsed_frames_.clear();
+    for (size_t i = 0; i < timeline.size(); ++i) {
+        std::visit([this, i](const auto& event) {
+            this->addDiagnosticEventToTree(event, static_cast<int>(i + 1));
+            
+            // Convert diagnostic event to ParsedFrame for storage
+            ParsedFrame frame;
+            frame.raw.timestamp = QString::fromStdString("captured");
+            using T = std::decay_t<decltype(event)>;
+            
+            if constexpr (std::is_same_v<T, diagnostics::SerialEvent>) {
+                frame.frame_type = "Serial";
+                frame.status = event.event_type;
+                frame.raw.direction = event.direction == diagnostics::Direction::TX ? "TX" : "RX";
+                frame.raw.data = event.raw_data;
+            } else if constexpr (std::is_same_v<T, diagnostics::FrameParseEvent>) {
+                frame.frame_type = "Frame";
+                frame.status = event.parse_status;
+                frame.raw.direction = event.direction == diagnostics::Direction::TX ? "TX" : "RX";
+                frame.raw.data = event.complete_frame;
+            } else if constexpr (std::is_same_v<T, diagnostics::ProtocolEvent>) {
+                frame.frame_type = "Protocol";
+                frame.status = event.operation_status;
+                frame.raw.direction = "TX"; // Protocol events are typically outgoing
+            }
+            
+            parsed_frames_.push_back(frame);
+        }, timeline[i]);
+    }
+    
+    // Expand all items for complete visibility
+    protocol_tree_->expandAll();
+    
+    // Select first event if available
+    if (protocol_tree_->topLevelItemCount() > 0) {
+        protocol_tree_->setCurrentItem(protocol_tree_->topLevelItem(0));
+    }
+}
+
+
+template<typename EventType>
+void ProtocolInspectorPane::addDiagnosticEventToTree(const EventType& event, int event_number)
+{
+    if (!protocol_tree_) return;
+    
+    QTreeWidgetItem* item = new QTreeWidgetItem(protocol_tree_);
+    
+    if constexpr (std::is_same_v<EventType, diagnostics::SerialEvent>) {
+        item->setText(0, QString("#%1").arg(event_number));
+        item->setText(1, QString("Serial %1").arg(QString::fromStdString(event.direction == diagnostics::Direction::TX ? "TX" : "RX")));
+        
+        // Better status description based on data size and direction
+        QString status_desc;
+        if (event.event_type == "timeout") {
+            status_desc = "timeout";
+        } else if (event.direction == diagnostics::Direction::TX) {
+            status_desc = QString("sent %1 bytes").arg(event.raw_data.size());
+        } else {
+            status_desc = QString("recv %1 bytes").arg(event.raw_data.size());
+        }
+        item->setText(2, status_desc);
+        item->setData(0, Qt::UserRole, event_number);
+        
+        // Color coding for better visibility
+        if (event.event_type == "timeout") {
+            item->setBackground(1, QColor(255, 200, 200)); // Light red for errors
+        } else if (event.direction == diagnostics::Direction::TX) {
+            item->setBackground(1, QColor(200, 255, 200)); // Light green for TX
+        } else {
+            item->setBackground(1, QColor(200, 200, 255)); // Light blue for RX
+        }
+        
+    } else if constexpr (std::is_same_v<EventType, diagnostics::FrameParseEvent>) {
+        item->setText(0, QString("#%1").arg(event_number));
+        item->setText(1, QString("Frame %1").arg(QString::fromStdString(event.direction == diagnostics::Direction::TX ? "TX" : "RX")));
+        item->setText(2, event.parse_status);
+        item->setData(0, Qt::UserRole, event_number);
+        
+        // Color coding based on parse status
+        if (event.parse_status == "success") {
+            item->setBackground(2, QColor(200, 255, 200)); // Light green for success
+        } else if (event.parse_status == "retry") {
+            item->setBackground(2, QColor(255, 255, 200)); // Light yellow for retry
+        } else if (event.parse_status == "failed") {
+            item->setBackground(2, QColor(255, 200, 200)); // Light red for failure
+        }
+        
+    } else if constexpr (std::is_same_v<EventType, diagnostics::ProtocolEvent>) {
+        item->setText(0, QString("#%1").arg(event_number));
+        
+        // Better type description
+        QString type_desc = QString("Protocol %1 %2").arg(
+            QString::fromStdString(event.operation_name),
+            QString::fromStdString(event.direction == diagnostics::Direction::TX ? "TX" : "RX"));
+        item->setText(1, type_desc);
+        item->setText(2, event.operation_status);
+        item->setData(0, Qt::UserRole, event_number);
+        
+        // Color coding for protocol operations
+        if (event.operation_status == "success") {
+            item->setBackground(0, QColor(220, 255, 220)); // Light green background
+        } else if (event.operation_status == "sent") {
+            item->setBackground(0, QColor(220, 220, 255)); // Light blue background
+        }
+    }
+}
+

@@ -9,6 +9,15 @@
 #include <chrono>
 #include <atomic>
 
+// Forward declarations for diagnostics
+namespace diagnostics {
+    template<typename EventType> class EventCapture;
+    class ObservabilitySession;
+    struct SerialEvent;
+    struct FrameParseEvent;
+    struct ProtocolEvent;
+}
+
 namespace canopy {
 
 class UniversalFrameParser;
@@ -78,6 +87,35 @@ public:
      * Cancel ongoing upload operation.
      */
     void cancelUpload();
+    
+    /**
+     * Start diagnostic session capture for protocol observability.
+     * Enables comprehensive frame capture during upload operations.
+     */
+    void startDiagnosticCapture();
+    
+    /**
+     * Finalize and return diagnostic session for post-mortem analysis.
+     * @return ObservabilitySession with captured protocol events
+     */
+    std::unique_ptr<diagnostics::ObservabilitySession> finalizeDiagnosticCapture();
+    
+    /**
+     * Get serial capture instance for UniversalFrameParser configuration.
+     * @return Pointer to serial event capture or nullptr
+     */
+    diagnostics::EventCapture<diagnostics::SerialEvent>* getSerialCapture() { return serial_capture_.get(); }
+    
+    /**
+     * Check if serial capture has been configured.
+     * @return true if serial capture is configured
+     */
+    bool isSerialCaptureConfigured() const { return serial_capture_configured_; }
+    
+    /**
+     * Mark serial capture as configured.
+     */
+    void markSerialCaptureConfigured() { serial_capture_configured_ = true; }
 
 signals:
     /**
@@ -107,9 +145,30 @@ private:
     std::expected<void, ProtocolError> sendDataPackets(const std::vector<uint8_t>& data);
     std::expected<void, ProtocolError> verifyFlash();
     
+    /**
+     * Configure frame parser with diagnostic capture if available.
+     */
+    void configureFrameParserCapture();
+    
+    /**
+     * Calculate CRC32 for Oracle DataPacket validation.
+     */
+    uint32_t calculateDataCrc32(const std::string& data);
+    
     std::unique_ptr<UniversalFrameParser> frame_parser_;
     std::atomic<bool> cancel_requested_{false};
     QString current_device_;
+    size_t current_upload_size_{0}; // Track current upload size for verification
+    
+    // Diagnostic capture infrastructure
+    std::unique_ptr<diagnostics::EventCapture<diagnostics::SerialEvent>> serial_capture_;
+    std::unique_ptr<diagnostics::EventCapture<diagnostics::FrameParseEvent>> frame_capture_;
+    std::unique_ptr<diagnostics::EventCapture<diagnostics::ProtocolEvent>> protocol_capture_;
+    std::unique_ptr<diagnostics::ObservabilitySession> current_session_;
+    
+    // Capture configuration flags
+    bool serial_capture_configured_ = false;
+    bool frame_capture_configured_ = false;
 };
 
 } // namespace canopy

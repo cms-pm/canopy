@@ -11,6 +11,11 @@
 #include <memory>
 #include <vector>
 
+// Forward declarations for diagnostics
+namespace diagnostics {
+    class ObservabilitySession;
+}
+
 QT_BEGIN_NAMESPACE
 class QFileDialog;
 namespace Ui { class MainWindow; }
@@ -65,7 +70,8 @@ private:
     void setupAdvancedTab();
     void updateAdvancedTabAccess(bool upload_in_progress);
     void populateBytecodeAnalysis(const QString& filepath);
-    void populateProtocolInspector(const std::vector<RawFrame>& frames);
+    void populateProtocolInspector(const std::vector<RawFrame>& frames); // Legacy mock data
+    void populateProtocolInspectorDiagnostic(std::unique_ptr<diagnostics::ObservabilitySession> session); // Real captured data
     void populateDeviceInformation(const QString& port);
     
     // Helper methods

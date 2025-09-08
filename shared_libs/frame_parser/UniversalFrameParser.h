@@ -20,6 +20,14 @@
 #include <expected>
 #include <chrono>
 #include <memory>
+#include <map>
+
+// Forward declarations for diagnostics integration
+namespace diagnostics {
+    template<typename EventType> class EventCapture;
+    struct SerialEvent;
+    struct FrameParseEvent;
+}
 
 namespace canopy {
 
@@ -84,6 +92,10 @@ private:
     uint16_t expected_payload_length_;
     uint16_t received_crc_;
     std::vector<uint8_t> payload_buffer_;
+    
+    // Diagnostic capture integration (optional)
+    diagnostics::EventCapture<diagnostics::SerialEvent>* serial_capture_ = nullptr;
+    diagnostics::EventCapture<diagnostics::FrameParseEvent>* frame_capture_ = nullptr;
     
 public:
     /**
@@ -153,6 +165,18 @@ public:
      * Create a properly formatted frame with Oracle protocol.
      */
     static std::vector<uint8_t> createFrame(const std::vector<uint8_t>& payload);
+    
+    /**
+     * Set serial data capture for diagnostic observability.
+     * @param capture Pointer to serial event capture (nullptr to disable)
+     */
+    void setSerialCapture(diagnostics::EventCapture<diagnostics::SerialEvent>* capture);
+    
+    /**
+     * Set frame parse capture for diagnostic observability.
+     * @param capture Pointer to frame parse event capture (nullptr to disable)
+     */
+    void setFrameCapture(diagnostics::EventCapture<diagnostics::FrameParseEvent>* capture);
 
 signals:
     /**

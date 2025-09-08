@@ -5,6 +5,7 @@
 #include "gui/BytecodeAnalysisPane.h"
 #include "gui/ProtocolInspectorPane.h"
 #include "gui/DeviceInformationPane.h"
+#include "diagnostics/FrameCapture.h"
 
 #include <QApplication>
 #include <QFileDialog>
@@ -186,6 +187,10 @@ void MainWindow::onUploadClicked() {
     ui_->statusTextEdit->append(QString("[%1] Starting upload to device: %2").arg(QTime::currentTime().toString(), selected_device));
     ui_->statusbar->showMessage("Uploading...");
     
+    // Start diagnostic capture BEFORE handshake for comprehensive protocol observability
+    protocol_client_->startDiagnosticCapture();
+    ui_->statusTextEdit->append(QString("[%1] Started diagnostic capture for protocol analysis").arg(QTime::currentTime().toString()));
+    
     // Test handshake first
     auto handshake_result = protocol_client_->handshake(selected_device);
     if (!handshake_result.has_value()) {
@@ -234,6 +239,8 @@ void MainWindow::onCancelUploadClicked() {
 void MainWindow::performUpload(const QString& device_path, const std::vector<uint8_t>& bytecode_data) {
     auto start_time = QTime::currentTime();
     
+    // Note: Diagnostic capture was already started before handshake
+    
     // Upload the bytecode
     auto upload_result = protocol_client_->uploadBytecode(device_path, bytecode_data);
     
@@ -243,14 +250,24 @@ void MainWindow::performUpload(const QString& device_path, const std::vector<uin
     upload_in_progress_ = false;
     updateAdvancedTabAccess(false); // Unlock Advanced tab after upload
     
+    // Finalize diagnostic capture for post-mortem analysis
+    auto diagnostic_session = protocol_client_->finalizeDiagnosticCapture();
+    
     if (upload_result.has_value()) {
         ui_->statusTextEdit->append(QString("[%1] ✅ Upload completed successfully in %2ms").arg(QTime::currentTime().toString()).arg(duration));
         ui_->statusbar->showMessage("Upload completed successfully");
         ui_->progressBar->setValue(100);
         
-        // Create mock protocol frames for Advanced tab demonstration
-        std::vector<RawFrame> mock_frames = createMockProtocolFrames(device_path, bytecode_data.size());
-        populateProtocolInspector(mock_frames);
+        // Use real captured diagnostic data instead of mock frames
+        if (diagnostic_session) {
+            populateProtocolInspectorDiagnostic(std::move(diagnostic_session));
+            ui_->statusTextEdit->append(QString("[%1] Finalized diagnostic session with comprehensive protocol capture").arg(QTime::currentTime().toString()));
+        } else {
+            // Fallback to mock frames if diagnostic capture failed
+            std::vector<RawFrame> mock_frames = createMockProtocolFrames(device_path, bytecode_data.size());
+            populateProtocolInspector(mock_frames);
+            ui_->statusTextEdit->append(QString("[%1] Warning: Using mock data due to diagnostic capture failure").arg(QTime::currentTime().toString()));
+        }
         
         QMessageBox::information(this, "Upload Complete", 
             QString("Bytecode uploaded successfully to %1\n\nTime taken: %2ms\nBytes transferred: %3")
@@ -261,8 +278,14 @@ void MainWindow::performUpload(const QString& device_path, const std::vector<uin
         ui_->statusTextEdit->append(QString("[%1] ❌ Upload failed: %2").arg(QTime::currentTime().toString(), upload_result.error().message));
         ui_->statusbar->showMessage("Upload failed");
         
+        // Still populate diagnostic data even on failure for troubleshooting
+        if (diagnostic_session) {
+            populateProtocolInspectorDiagnostic(std::move(diagnostic_session));
+            ui_->statusTextEdit->append(QString("[%1] Diagnostic session available for failure analysis").arg(QTime::currentTime().toString()));
+        }
+        
         QMessageBox::critical(this, "Upload Failed", 
-            QString("Upload failed:\n%1\n\nSuggestion: %2")
+            QString("Upload failed:\n%1\n\nSuggestion: %2\n\nCheck Advanced tab → Protocol Inspector for detailed diagnostic data")
                 .arg(upload_result.error().message)
                 .arg(upload_result.error().recovery_suggestion));
     }
@@ -371,6 +394,22 @@ void MainWindow::populateProtocolInspector(const std::vector<RawFrame>& frames) 
     if (protocol_pane_) {
         protocol_pane_->displayProtocolSession(frames);
         qCInfo(canopyGui) << "Populated protocol inspector with" << frames.size() << "frames";
+    }
+}
+
+void MainWindow::populateProtocolInspectorDiagnostic(std::unique_ptr<diagnostics::ObservabilitySession> session) {
+    qCInfo(canopyGui) << "=== populateProtocolInspectorDiagnostic called ===";
+    qCInfo(canopyGui) << "protocol_pane_ valid:" << (protocol_pane_ != nullptr);
+    qCInfo(canopyGui) << "session valid:" << (session != nullptr);
+    
+    if (protocol_pane_ && session) {
+        qCInfo(canopyGui) << "Session contains" << session->getTotalEventCount() << "total events";
+        qCInfo(canopyGui) << "Calling displayDiagnosticSession...";
+        protocol_pane_->displayDiagnosticSession(*session);
+        qCInfo(canopyGui) << "Populated protocol inspector with real diagnostic session -" 
+                         << session->getTotalEventCount() << "total events";
+    } else {
+        qCWarning(canopyGui) << "Cannot populate protocol inspector - missing protocol_pane_ or session";
     }
 }
 

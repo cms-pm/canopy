@@ -1,4 +1,5 @@
 #include "frame_parser/UniversalFrameParser.h"
+#include "diagnostics/FrameCapture.h"
 #include <QSerialPortInfo>
 #include <QLoggingCategory>
 #include <QThread>
@@ -61,6 +62,36 @@ std::expected<ParseResult, FrameError> UniversalFrameParser::parseFrame() {
 std::expected<ParseResult, FrameError> UniversalFrameParser::parseFrameWithRetry(int max_attempts) {
     for (int attempt = 1; attempt <= max_attempts; ++attempt) {
         auto result = parseFrame();
+        
+        // Capture frame parse attempt
+        if (frame_capture_) {
+            std::map<std::string, std::string> oracle_diagnostics;
+            std::vector<uint8_t> complete_frame;
+            
+            if (result.has_value()) {
+                oracle_diagnostics["parse_time"] = std::to_string(result.value().parse_time.count()) + "ms";
+                oracle_diagnostics["bytes_consumed"] = std::to_string(result.value().bytes_consumed);
+                oracle_diagnostics["payload_length"] = std::to_string(result.value().payload.size());
+                oracle_diagnostics["attempt_number"] = std::to_string(attempt);
+                
+                // Construct complete frame for diagnostics
+                complete_frame.push_back(FRAME_START);
+                uint16_t length = static_cast<uint16_t>(result.value().payload.size());
+                complete_frame.push_back((length >> 8) & 0xFF);
+                complete_frame.push_back(length & 0xFF);
+                complete_frame.insert(complete_frame.end(), result.value().payload.begin(), result.value().payload.end());
+                // Note: CRC and END would be added here with full frame reconstruction
+            }
+            
+            frame_capture_->capture(diagnostics::FrameParseEvent{
+                std::move(oracle_diagnostics),
+                std::move(complete_frame),
+                diagnostics::Direction::RX,
+                result.has_value() ? "success" : (attempt < max_attempts ? "retry" : "failed"),
+                attempt
+            });
+        }
+        
         if (result.has_value()) {
             qCInfo(canopyFrameParser) << "Frame parsed successfully on attempt" << attempt;
             return result;
@@ -224,6 +255,17 @@ std::optional<std::vector<uint8_t>> UniversalFrameParser::readWithTimeout(size_t
         if (elapsed > read_timeout_ms_) {
             qCWarning(canopyFrameParser) << "Read timeout after" << elapsed << "ms, got" 
                                         << result.size() << "/" << num_bytes << "bytes";
+            
+            // Capture timeout event
+            if (serial_capture_) {
+                serial_capture_->capture(diagnostics::SerialEvent{
+                    result, // Partial data received
+                    diagnostics::Direction::RX,
+                    "timeout",
+                    serial_port_->portName()
+                });
+            }
+            
             return std::nullopt;
         }
         
@@ -241,6 +283,16 @@ std::optional<std::vector<uint8_t>> UniversalFrameParser::readWithTimeout(size_t
             // Wait for more data
             QThread::msleep(10);
         }
+    }
+    
+    // Capture successful serial read
+    if (serial_capture_ && !result.empty()) {
+        serial_capture_->capture(diagnostics::SerialEvent{
+            result,
+            diagnostics::Direction::RX,
+            "data",
+            serial_port_->portName()
+        });
     }
     
     return result;
@@ -419,6 +471,16 @@ createFrameParser(const QString& device_path, uint32_t timeout_ms) {
     
     qCInfo(canopyFrameParser) << "Created frame parser for:" << device_path;
     return parser;
+}
+
+void UniversalFrameParser::setSerialCapture(diagnostics::EventCapture<diagnostics::SerialEvent>* capture) {
+    serial_capture_ = capture;
+    qCDebug(canopyFrameParser) << "Serial capture" << (capture ? "enabled" : "disabled");
+}
+
+void UniversalFrameParser::setFrameCapture(diagnostics::EventCapture<diagnostics::FrameParseEvent>* capture) {
+    frame_capture_ = capture;
+    qCDebug(canopyFrameParser) << "Frame capture" << (capture ? "enabled" : "disabled");
 }
 
 } // namespace canopy

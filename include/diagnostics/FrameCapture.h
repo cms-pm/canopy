@@ -65,7 +65,8 @@ struct ProtocolEvent {
     std::variant<
         HandshakeRequest, HandshakeResponse,
         FlashProgramRequest, FlashProgramResponse,
-        DataPacket, ErrorRecoveryRequest
+        DataPacket, ErrorRecoveryRequest,
+        Acknowledgment
     > protobuf_data;
     
     std::string operation_name;                            // "handshake", "prepare", "transfer", "verify"

@@ -45,6 +45,7 @@ set(SOURCES
     src/protocol/SerialConnection.cpp
     src/protocol/UniversalFrameParser.cpp
     src/hardware/DeviceDiscovery.cpp
+    src/diagnostics/FrameCapture.cpp
     proto/bootloader.pb.cc
     resources/canopy.qrc
     src/gui/MainWindow.ui
@@ -59,6 +60,7 @@ set(HEADERS
     include/protocol/ProtocolClient.h
     include/protocol/SerialConnection.h
     include/hardware/DeviceDiscovery.h
+    include/diagnostics/FrameCapture.h
     shared_libs/frame_parser/UniversalFrameParser.h
 )
 
@@ -66,7 +68,12 @@ set(HEADERS
 add_executable(canopy ${SOURCES} ${HEADERS})
 
 # Create Canopy serial diagnostic tool
-add_executable(debug_canopy_serial debug_canopy_serial.cpp src/protocol/UniversalFrameParser.cpp)
+add_executable(debug_canopy_serial 
+    debug_canopy_serial.cpp 
+    src/protocol/UniversalFrameParser.cpp
+    shared_libs/frame_parser/UniversalFrameParser.h
+    src/diagnostics/FrameCapture.cpp
+    proto/bootloader.pb.cc)
 
 # Link Qt6 libraries and protobuf
 target_link_libraries(canopy
@@ -78,7 +85,9 @@ target_link_libraries(canopy
 # Link libraries for Canopy diagnostic tool
 target_link_libraries(debug_canopy_serial
     Qt6::Core
-    Qt6::SerialPort)
+    Qt6::Widgets
+    Qt6::SerialPort
+    ${Protobuf_LIBRARIES})
 
 # Compiler-specific options
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")

@@ -7,6 +7,12 @@
 #include <QString>
 #include <vector>
 #include <memory>
+#include <variant>
+
+// Forward declaration for diagnostics integration
+namespace diagnostics {
+    class ObservabilitySession;
+}
 
 struct RawFrame {
     std::vector<uint8_t> data;
@@ -31,7 +37,8 @@ public:
     ~ProtocolInspectorPane() = default;
 
     void setUIElements(QTreeWidget* tree, QTextEdit* details_text, QLabel* session_label);
-    void displayProtocolSession(const std::vector<RawFrame>& frames);
+    void displayProtocolSession(const std::vector<RawFrame>& frames); // Legacy mock data support
+    void displayDiagnosticSession(const diagnostics::ObservabilitySession& session); // Real captured data
     void clearSession();
 
 private slots:
@@ -43,6 +50,11 @@ private:
     ParsedFrame parseRawFrame(const RawFrame& raw_frame, int frame_number);
     QString formatFrameDetails(const ParsedFrame& frame);
     QString getErrorDescription(uint8_t error_code);
+    
+    // Real diagnostic data integration  
+    template<typename EventType>
+    void addDiagnosticEventToTree(const EventType& event, int event_number);
+    
 
 private:
     QTreeWidget* protocol_tree_;
@@ -50,4 +62,5 @@ private:
     QLabel* session_label_;
     
     std::vector<ParsedFrame> parsed_frames_;
+    bool using_diagnostic_data_ = false; // Flag to indicate which data type we're using
 };
