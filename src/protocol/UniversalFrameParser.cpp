@@ -42,7 +42,6 @@ UniversalFrameParser::UniversalFrameParser(
             QString("Serial port error: %1").arg(static_cast<int>(error))));
     });
     
-    qCInfo(canopyFrameParser) << "Frame parser initialized for device:" << device_path;
 }
 
 std::expected<ParseResult, FrameError> UniversalFrameParser::parseFrame() {
@@ -209,7 +208,6 @@ std::vector<uint8_t> UniversalFrameParser::createFrame(const std::vector<uint8_t
     // END marker (0x7F)
     frame.push_back(FRAME_END);
     
-    qCDebug(canopyFrameParser) << "Oracle frame created:" << frame.size() << "bytes, payload:" << payload.size();
     return frame;
 }
 
@@ -333,7 +331,6 @@ bool UniversalFrameParser::findFrameStart(std::vector<uint8_t>& discarded_bytes)
                 buffer_.erase(buffer_.begin(), buffer_.begin() + i);
                 
                 if (!discarded_bytes.empty()) {
-                    qCDebug(canopyFrameParser) << "Discarded" << discarded_bytes.size() << "bytes before frame start";
                 }
                 
                 return true;
@@ -409,7 +406,6 @@ std::expected<ParseResult, FrameError> UniversalFrameParser::parseFrameInternal(
         }
         
         uint16_t received_crc = ((*crc_bytes)[0] << 8) | (*crc_bytes)[1];
-        qCDebug(canopyFrameParser) << "Received CRC:" << QString("0x%1").arg(received_crc, 4, 16, QChar('0'));
         
         // Step 5: Read end marker
         auto end_bytes = readWithTimeout(1);
@@ -422,7 +418,6 @@ std::expected<ParseResult, FrameError> UniversalFrameParser::parseFrameInternal(
         frame_data.insert(frame_data.end(), payload->begin(), payload->end());
         uint16_t calculated_crc = calculateCrc16Ccitt(frame_data);
         
-        qCDebug(canopyFrameParser) << "Calculated CRC:" << QString("0x%1").arg(calculated_crc, 4, 16, QChar('0'));
         
         if (received_crc != calculated_crc) {
             return std::unexpected(FrameError(FrameError::CRC_MISMATCH, 
@@ -475,12 +470,10 @@ createFrameParser(const QString& device_path, uint32_t timeout_ms) {
 
 void UniversalFrameParser::setSerialCapture(diagnostics::EventCapture<diagnostics::SerialEvent>* capture) {
     serial_capture_ = capture;
-    qCDebug(canopyFrameParser) << "Serial capture" << (capture ? "enabled" : "disabled");
 }
 
 void UniversalFrameParser::setFrameCapture(diagnostics::EventCapture<diagnostics::FrameParseEvent>* capture) {
     frame_capture_ = capture;
-    qCDebug(canopyFrameParser) << "Frame capture" << (capture ? "enabled" : "disabled");
 }
 
 } // namespace canopy

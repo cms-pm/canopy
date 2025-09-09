@@ -52,16 +52,12 @@ std::vector<DeviceInfo> DeviceDiscovery::getDiscoveredDevices() const {
 }
 
 void DeviceDiscovery::performScan() {
-    qCDebug(canopyDeviceDiscovery) << "Performing device scan...";
     
     auto available_ports = QSerialPortInfo::availablePorts();
     
     qCInfo(canopyDeviceDiscovery) << "Found" << available_ports.size() << "serial ports";
     
     for (const auto& port_info : available_ports) {
-        qCDebug(canopyDeviceDiscovery) << "Port:" << port_info.portName() 
-                                      << "Description:" << port_info.description()
-                                      << "Manufacturer:" << port_info.manufacturer();
         
         if (isCockpitVMDevice(port_info)) {
             DeviceInfo device;
@@ -88,7 +84,6 @@ void DeviceDiscovery::performScan() {
         }
     }
     
-    qCDebug(canopyDeviceDiscovery) << "Scan complete, found" << discovered_devices_.size() << "devices";
 }
 
 bool DeviceDiscovery::isCockpitVMDevice(const QSerialPortInfo& port_info) {
@@ -102,23 +97,18 @@ bool DeviceDiscovery::isCockpitVMDevice(const QSerialPortInfo& port_info) {
         !port_name.startsWith("ttyacm") &&
         !port_name.startsWith("ttys") &&
         port_name.length() < 10) {  // Skip tty0-9, etc.
-        qCDebug(canopyDeviceDiscovery) << "Skipping virtual port:" << port_name;
         return false;
     }
     
-    qCDebug(canopyDeviceDiscovery) << "Including serial device:" << port_info.portName() 
-                                   << description;
     return true;
 }
 
 QString DeviceDiscovery::identifyDeviceVersion(const QString& device_path) {
     // CANOPY-1.1.2: Actual Oracle protocol handshake
-    qCDebug(canopyDeviceDiscovery) << "Identifying device version via Oracle handshake:" << device_path;
     
     // Try to create a frame parser and perform quick handshake
     auto parser_result = createFrameParser(device_path, 1000); // 1 second timeout
     if (!parser_result.has_value()) {
-        qCDebug(canopyDeviceDiscovery) << "Failed to create parser:" << parser_result.error().message;
         return "Unknown";
     }
     
@@ -141,7 +131,6 @@ QString DeviceDiscovery::identifyDeviceVersion(const QString& device_path) {
                 auto response = parser->parseFrame();
                 if (response.has_value() && !response.value().payload.empty()) {
                     // Got a response - likely CockpitVM device
-                    qCDebug(canopyDeviceDiscovery) << "Got response from" << device_path;
                     return "CockpitVM-4.6.3-Oracle";
                 }
             }
@@ -151,7 +140,6 @@ QString DeviceDiscovery::identifyDeviceVersion(const QString& device_path) {
         return "Unknown";
         
     } catch (const std::exception& e) {
-        qCDebug(canopyDeviceDiscovery) << "Exception during version check:" << e.what();
         return "Unknown";
     }
 }
@@ -162,7 +150,6 @@ bool DeviceDiscovery::checkBootloaderMode(const QString& device_path) {
     
     Q_UNUSED(device_path)
     
-    qCDebug(canopyDeviceDiscovery) << "Checking bootloader mode (stub):" << device_path;
     
     // Assume device is in bootloader mode for foundation testing
     return true;

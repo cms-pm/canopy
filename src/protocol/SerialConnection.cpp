@@ -19,7 +19,6 @@ SerialConnection::SerialConnection(const QString& device_path, qint32 baud_rate)
     serial_port_->setStopBits(QSerialPort::OneStop);
     serial_port_->setFlowControl(QSerialPort::NoFlowControl);
     
-    qCInfo(canopySerial) << "Serial connection configured for:" << device_path << "at" << baud_rate << "baud";
 }
 
 SerialConnection::~SerialConnection() {
@@ -33,7 +32,6 @@ SerialConnection::SerialConnection(SerialConnection&& other) noexcept
     , is_open_(other.is_open_)
 {
     other.is_open_ = false;
-    qCDebug(canopySerial) << "Serial connection moved from" << other.device_path_ << "to" << device_path_;
 }
 
 SerialConnection& SerialConnection::operator=(SerialConnection&& other) noexcept {
@@ -46,7 +44,6 @@ SerialConnection& SerialConnection::operator=(SerialConnection&& other) noexcept
         is_open_ = other.is_open_;
         
         other.is_open_ = false;
-        qCDebug(canopySerial) << "Serial connection move-assigned to" << device_path_;
     }
     return *this;
 }
@@ -116,7 +113,6 @@ std::expected<void, ConnectionError> SerialConnection::open() {
     }
     
     is_open_ = true;
-    qCInfo(canopySerial) << "Serial connection opened:" << device_path_ << "at" << baud_rate_ << "baud";
     
     return {};
 }
@@ -125,7 +121,6 @@ void SerialConnection::close() {
     if (serial_port_ && is_open_) {
         serial_port_->close();
         is_open_ = false;
-        qCInfo(canopySerial) << "Serial connection closed:" << device_path_;
     }
 }
 
@@ -150,7 +145,6 @@ createSerialConnection(const QString& device_path, qint32 baud_rate) {
         return std::unexpected(result.error());
     }
     
-    qCInfo(canopySerial) << "Created serial connection:" << device_path;
     return connection;
 }
 

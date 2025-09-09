@@ -18,7 +18,6 @@ ProtocolClient::ProtocolClient(QObject* parent)
     , cancel_requested_(false)
     , current_device_()
 {
-    qCInfo(canopyProtocol) << "Protocol client initialized";
 }
 
 ProtocolClient::~ProtocolClient() {
@@ -813,7 +812,6 @@ void ProtocolClient::cleanupConnection() {
     // Reset cancellation flag for next upload
     cancel_requested_.store(false);
     
-    qCDebug(canopyProtocol) << "Protocol client resources cleaned up";
 }
 
 } // namespace canopy

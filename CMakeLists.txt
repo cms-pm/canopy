@@ -67,23 +67,8 @@ set(HEADERS
 # Create main executable
 add_executable(canopy ${SOURCES} ${HEADERS})
 
-# Create Canopy serial diagnostic tool
-add_executable(debug_canopy_serial 
-    debug_canopy_serial.cpp 
-    src/protocol/UniversalFrameParser.cpp
-    shared_libs/frame_parser/UniversalFrameParser.h
-    src/diagnostics/FrameCapture.cpp
-    proto/bootloader.pb.cc)
-
 # Link Qt6 libraries and protobuf
 target_link_libraries(canopy
-    Qt6::Core
-    Qt6::Widgets
-    Qt6::SerialPort
-    ${Protobuf_LIBRARIES})
-
-# Link libraries for Canopy diagnostic tool
-target_link_libraries(debug_canopy_serial
     Qt6::Core
     Qt6::Widgets
     Qt6::SerialPort

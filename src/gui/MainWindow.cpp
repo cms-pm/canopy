@@ -101,7 +101,6 @@ void MainWindow::setupUI() {
     ui_->statusbar->showMessage("Ready");
     ui_->statusTextEdit->append(QString("[%1] Application started").arg(QTime::currentTime().toString()));
     
-    qCInfo(canopyGui) << "UI setup completed with professional styling";
 }
 
 void MainWindow::updateUIState() {
@@ -124,7 +123,6 @@ void MainWindow::updateUIState() {
     ui_->progressBar->setVisible(upload_in_progress_);
     ui_->cancelButton->setVisible(upload_in_progress_);
     
-    qCDebug(canopyGui) << "UI state updated - File:" << has_file << "Device:" << has_device << "Upload:" << can_upload;
 }
 
 void MainWindow::startDeviceDiscovery() {
@@ -368,7 +366,6 @@ void MainWindow::setupAdvancedTab() {
                 this, &MainWindow::onDeviceInfoQueryRequested);
     }
     
-    qCInfo(canopyGui) << "Advanced tab panes initialized";
 }
 
 void MainWindow::updateAdvancedTabAccess(bool upload_in_progress) {
@@ -386,14 +383,12 @@ void MainWindow::updateAdvancedTabAccess(bool upload_in_progress) {
 void MainWindow::populateBytecodeAnalysis(const QString& filepath) {
     if (bytecode_pane_) {
         bytecode_pane_->analyzeBytecodeFile(filepath);
-        qCInfo(canopyGui) << "Populated bytecode analysis for file:" << filepath;
     }
 }
 
 void MainWindow::populateProtocolInspector(const std::vector<RawFrame>& frames) {
     if (protocol_pane_) {
         protocol_pane_->displayProtocolSession(frames);
-        qCInfo(canopyGui) << "Populated protocol inspector with" << frames.size() << "frames";
     }
 }
 
@@ -418,7 +413,6 @@ void MainWindow::populateDeviceInformation(const QString& port) {
         device_pane_->updatePortLabel(port);
         device_pane_->setQueryButtonEnabled(!port.isEmpty());
         device_pane_->clearDeviceInfo(); // Clear previous data
-        qCInfo(canopyGui) << "Updated device information pane for port:" << port;
     }
 }
 
