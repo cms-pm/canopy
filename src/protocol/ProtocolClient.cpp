@@ -27,7 +27,7 @@ ProtocolClient::~ProtocolClient() {
 
 std::expected<HandshakeResponse, ProtocolError> 
 ProtocolClient::handshake(const QString& device_path) {
-    qCInfo(canopyProtocol) << "Starting Oracle handshake with device:" << device_path;
+    qCInfo(canopyProtocol) << "Starting handshake with device:" << device_path;
     
     current_device_ = device_path;
     
@@ -54,7 +54,7 @@ ProtocolClient::handshake(const QString& device_path) {
     configureFrameParserCapture();
     
     try {
-        // Oracle Protocol: Create proper protobuf HandshakeRequest
+        // CockpitVM bootloader protocol: Create proper protobuf HandshakeRequest
         HandshakeRequest handshake_req;
         handshake_req.set_capabilities("flash_program,verify,error_recovery");
         handshake_req.set_max_packet_size(256);
@@ -80,10 +80,10 @@ ProtocolClient::handshake(const QString& device_path) {
         // Create Oracle frame with bit stuffing
         auto handshake_frame = UniversalFrameParser::createFrame(handshake_payload);
         
-        qCInfo(canopyProtocol) << "🔍 Oracle: Sending protobuf handshake frame:" << handshake_frame.size() << "bytes";
-        qCInfo(canopyProtocol) << "🔍 Oracle: Protobuf payload size:" << handshake_payload.size() << "bytes";
+        qCInfo(canopyProtocol) << "🔍 Canopy: Sending protobuf handshake frame:" << handshake_frame.size() << "bytes";
+        qCInfo(canopyProtocol) << "🔍 Canopy: Protobuf payload size:" << handshake_payload.size() << "bytes";
         
-        // Oracle Protocol: Open serial port first
+        // CockpitVM bootloader protocol: Open serial port first
         auto open_result = frame_parser_->openPort();
         if (!open_result.has_value()) {
             return std::unexpected(ProtocolError{
@@ -139,17 +139,17 @@ ProtocolClient::handshake(const QString& device_path) {
             });
         }
         
-        // Wait for Oracle protobuf response
+        // Wait for vm_bootloader protobuf response
         auto response_result = frame_parser_->parseFrameWithRetry(3);
         if (!response_result.has_value()) {
             return std::unexpected(ProtocolError{
                 ProtocolError::HANDSHAKE_FAILED,
                 QString("No handshake response: %1").arg(response_result.error().message),
-                "Ensure device is in bootloader mode and supports Oracle protocol"
+                "Ensure device is in bootloader mode and supports CockpitVM bootloader protocol"
             });
         }
         
-        // Parse Oracle protobuf response
+        // Parse vm_bootloader protobuf response
         const auto& response_payload = response_result.value().payload;
         std::string response_data(response_payload.begin(), response_payload.end());
         
@@ -158,11 +158,11 @@ ProtocolClient::handshake(const QString& device_path) {
             return std::unexpected(ProtocolError{
                 ProtocolError::HANDSHAKE_FAILED,
                 "Failed to parse handshake response",
-                "Device may not support Oracle protobuf protocol"
+                "Device may not support vm_bootloader protobuf protocol"
             });
         }
         
-        // Validate Oracle response structure
+        // Validate vm_bootloader response structure
         if (!bootloader_resp.has_handshake()) {
             return std::unexpected(ProtocolError{
                 ProtocolError::HANDSHAKE_FAILED,
@@ -179,8 +179,8 @@ ProtocolClient::handshake(const QString& device_path) {
         response.flash_page_size = handshake_resp.flash_page_size();
         response.target_flash_address = handshake_resp.target_flash_address();
         
-        qCInfo(canopyProtocol) << "🔍 Oracle handshake successful:" << response.version;
-        qCInfo(canopyProtocol) << "🔍 Oracle capabilities:" << response.capabilities;
+        qCInfo(canopyProtocol) << "🔍 device handshake successful:" << response.version;
+        qCInfo(canopyProtocol) << "🔍 device capabilities:" << response.capabilities;
         
         // Capture incoming handshake response protocol event
         if (protocol_capture_) {
@@ -191,7 +191,7 @@ ProtocolClient::handshake(const QString& device_path) {
                 "success"
             });
         }
-        qCInfo(canopyProtocol) << "🔍 Oracle flash page size:" << response.flash_page_size;
+        qCInfo(canopyProtocol) << "🔍 Device flash page size:" << response.flash_page_size;
         return response;
         
     } catch (const std::exception& e) {
@@ -205,7 +205,7 @@ ProtocolClient::handshake(const QString& device_path) {
 
 std::expected<UploadResult, ProtocolError> 
 ProtocolClient::uploadBytecode(const QString& device_path, const std::vector<uint8_t>& bytecode_data) {
-    qCInfo(canopyProtocol) << "Starting Oracle protocol upload to:" << device_path 
+    qCInfo(canopyProtocol) << "Starting CockpitVM bootloader protocol upload to:" << device_path 
                           << "Size:" << bytecode_data.size() << "bytes";
     
     if (bytecode_data.empty()) {
@@ -223,7 +223,7 @@ ProtocolClient::uploadBytecode(const QString& device_path, const std::vector<uin
     auto start_time = std::chrono::steady_clock::now();
     cancel_requested_ = false;
     
-    // Oracle Protocol Phase 1: Prepare Flash
+    // CockpitVM bootloader protocol Phase 1: Prepare Flash
     emit uploadProgress(5, "Preparing flash memory...");
     auto prepare_result = prepareFlash(bytecode_data.size());
     if (!prepare_result.has_value()) {
@@ -238,7 +238,7 @@ ProtocolClient::uploadBytecode(const QString& device_path, const std::vector<uin
         });
     }
     
-    // Oracle Protocol Phase 2: Send Data Packets
+    // CockpitVM bootloader protocol Phase 2: Send Data Packets
     emit uploadProgress(10, "Transferring bytecode data...");
     auto transfer_result = sendDataPackets(bytecode_data);
     if (!transfer_result.has_value()) {
@@ -253,7 +253,7 @@ ProtocolClient::uploadBytecode(const QString& device_path, const std::vector<uin
         });
     }
     
-    // Oracle Protocol Phase 3: Verify Flash
+    // CockpitVM bootloader protocol Phase 3: Verify Flash
     emit uploadProgress(85, "Verifying flash integrity...");
     auto verify_result = verifyFlash();
     if (!verify_result.has_value()) {
@@ -271,19 +271,19 @@ ProtocolClient::uploadBytecode(const QString& device_path, const std::vector<uin
     auto end_time = std::chrono::steady_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time);
     
-    emit uploadProgress(100, "Upload complete - Oracle protocol successful");
+    emit uploadProgress(100, "Upload complete - CockpitVM bootloader protocol successful");
     
     // Clean up connection resources after successful upload
     cleanupConnection();
     
     UploadResult result{
         .success = true,
-        .message = QString("Oracle protocol upload successful: %1 bytes in %2ms").arg(bytecode_data.size()).arg(duration.count()),
+        .message = QString("CockpitVM bootloader protocol upload successful: %1 bytes in %2ms").arg(bytecode_data.size()).arg(duration.count()),
         .bytes_uploaded = bytecode_data.size(),
         .duration = duration
     };
     
-    qCInfo(canopyProtocol) << "Oracle upload completed successfully in" << duration.count() << "ms";
+    qCInfo(canopyProtocol) << "Device upload completed successfully in" << duration.count() << "ms";
     return result;
 }
 
@@ -296,7 +296,7 @@ void ProtocolClient::cancelUpload() {
 }
 
 std::expected<void, ProtocolError> ProtocolClient::prepareFlash(size_t bytecode_size) {
-    qCInfo(canopyProtocol) << "Oracle: Preparing flash for" << bytecode_size << "bytes";
+    qCInfo(canopyProtocol) << "Device: Preparing flash for" << bytecode_size << "bytes";
     
     if (bytecode_size == 0) {
         return std::unexpected(ProtocolError{
@@ -315,7 +315,7 @@ std::expected<void, ProtocolError> ProtocolClient::prepareFlash(size_t bytecode_
     }
     
     try {
-        // Oracle Protocol: Create proper protobuf FlashProgramRequest for prepare phase
+        // CockpitVM bootloader protocol: Create proper protobuf FlashProgramRequest for prepare phase
         FlashProgramRequest prepare_req;
         prepare_req.set_total_data_length(bytecode_size);
         prepare_req.set_verify_after_program(false); // This is just preparation phase
@@ -366,7 +366,7 @@ std::expected<void, ProtocolError> ProtocolClient::prepareFlash(size_t bytecode_
             }
         }
         
-        // Oracle Protocol: Read FlashProgramRequest → Acknowledgment response
+        // CockpitVM bootloader protocol: Read FlashProgramRequest → Acknowledgment response
         auto prepare_response = frame_parser_->parseFrameWithRetry(3);
         if (!prepare_response.has_value()) {
             qCWarning(canopyProtocol) << "No prepare acknowledgment from device:" << prepare_response.error().message;
@@ -380,7 +380,7 @@ std::expected<void, ProtocolError> ProtocolClient::prepareFlash(size_t bytecode_
             if (bootloader_resp.ParseFromString(response_data)) {
                 if (bootloader_resp.has_ack()) {
                     const auto& ack = bootloader_resp.ack();
-                    qCInfo(canopyProtocol) << "Oracle: Prepare acknowledged:" << QString::fromStdString(ack.message());
+                    qCInfo(canopyProtocol) << "Device: Prepare acknowledged:" << QString::fromStdString(ack.message());
                     
                     // Capture protocol event for diagnostic analysis
                     if (protocol_capture_) {
@@ -392,15 +392,15 @@ std::expected<void, ProtocolError> ProtocolClient::prepareFlash(size_t bytecode_
                         });
                     }
                 } else {
-                    qCWarning(canopyProtocol) << "Oracle: Unexpected response type for prepare phase";
+                    qCWarning(canopyProtocol) << "Device: Unexpected response type for prepare phase";
                 }
             } else {
-                qCWarning(canopyProtocol) << "Oracle: Failed to parse prepare response protobuf";
+                qCWarning(canopyProtocol) << "Device: Failed to parse prepare response protobuf";
             }
         }
         
         emit uploadProgress(10, "Flash memory prepared");
-        qCInfo(canopyProtocol) << "Oracle: Flash preparation completed";
+        qCInfo(canopyProtocol) << "Device: Flash preparation completed";
         return {};
         
     } catch (const std::exception& e) {
@@ -413,7 +413,7 @@ std::expected<void, ProtocolError> ProtocolClient::prepareFlash(size_t bytecode_
 }
 
 std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::vector<uint8_t>& data) {
-    qCInfo(canopyProtocol) << "Oracle: Sending data packets, total size:" << data.size();
+    qCInfo(canopyProtocol) << "Device: Sending data packets, total size:" << data.size();
     
     if (data.empty()) {
         return std::unexpected(ProtocolError{
@@ -432,11 +432,11 @@ std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::ve
     }
     
     try {
-        // Oracle protocol uses 256-byte packets (common flash page size)
+        // CockpitVM bootloader protocol uses 256-byte packets (common flash page size)
         const size_t packet_size = 256;
         const size_t num_packets = (data.size() + packet_size - 1) / packet_size;
         
-        qCInfo(canopyProtocol) << "Oracle: Sending" << num_packets << "packets of" << packet_size << "bytes each";
+        qCInfo(canopyProtocol) << "Device: Sending" << num_packets << "packets of" << packet_size << "bytes each";
         
         for (size_t i = 0; i < num_packets && !cancel_requested_; ++i) {
             // Calculate packet bounds
@@ -444,7 +444,7 @@ std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::ve
             size_t packet_end = std::min(packet_start + packet_size, data.size());
             size_t current_packet_size = packet_end - packet_start;
             
-            // Oracle Protocol: Create proper protobuf DataPacket
+            // CockpitVM bootloader protocol: Create proper protobuf DataPacket
             DataPacket data_packet;
             data_packet.set_offset(packet_start); // Offset within flash page
             
@@ -503,7 +503,7 @@ std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::ve
                 }
             }
             
-            // Oracle Protocol: Read DataPacket → Acknowledgment response
+            // CockpitVM bootloader protocol: Read DataPacket → Acknowledgment response
             auto packet_response = frame_parser_->parseFrameWithRetry(3);
             if (!packet_response.has_value()) {
                 qCWarning(canopyProtocol) << "No acknowledgment for packet" << (i + 1) << ":" << packet_response.error().message;
@@ -517,7 +517,7 @@ std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::ve
                 if (bootloader_resp.ParseFromString(response_data)) {
                     if (bootloader_resp.has_ack()) {
                         const auto& ack = bootloader_resp.ack();
-                        qCInfo(canopyProtocol) << "Oracle: Packet" << (i + 1) << "acknowledged:" << QString::fromStdString(ack.message());
+                        qCInfo(canopyProtocol) << "Device: Packet" << (i + 1) << "acknowledged:" << QString::fromStdString(ack.message());
                         
                         // Capture protocol event for diagnostic analysis
                         if (protocol_capture_) {
@@ -529,16 +529,16 @@ std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::ve
                             });
                         }
                     } else {
-                        qCWarning(canopyProtocol) << "Oracle: Unexpected response type for packet" << (i + 1);
+                        qCWarning(canopyProtocol) << "Device: Unexpected response type for packet" << (i + 1);
                     }
                 } else {
-                    qCWarning(canopyProtocol) << "Oracle: Failed to parse packet" << (i + 1) << "response protobuf";
+                    qCWarning(canopyProtocol) << "Device: Failed to parse packet" << (i + 1) << "response protobuf";
                 }
             }
             
             // Update progress (10% to 80% for data transfer phase)
             int percentage = 10 + static_cast<int>((i * 70) / num_packets);
-            emit uploadProgress(percentage, QString("Oracle: Packet %1/%2 (%3 bytes)")
+            emit uploadProgress(percentage, QString("Device: Packet %1/%2 (%3 bytes)")
                 .arg(i + 1).arg(num_packets).arg(current_packet_size));
         }
         
@@ -550,7 +550,7 @@ std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::ve
             });
         }
         
-        qCInfo(canopyProtocol) << "Oracle: All data packets sent successfully";
+        qCInfo(canopyProtocol) << "Device: All data packets sent successfully";
         return {};
         
     } catch (const std::exception& e) {
@@ -563,7 +563,7 @@ std::expected<void, ProtocolError> ProtocolClient::sendDataPackets(const std::ve
 }
 
 std::expected<void, ProtocolError> ProtocolClient::verifyFlash() {
-    qCInfo(canopyProtocol) << "Oracle: Starting flash verification";
+    qCInfo(canopyProtocol) << "Device: Starting flash verification";
     
     if (!frame_parser_) {
         return std::unexpected(ProtocolError{
@@ -574,8 +574,8 @@ std::expected<void, ProtocolError> ProtocolClient::verifyFlash() {
     }
     
     try {
-        // Oracle Protocol: Create proper protobuf FlashProgramRequest for verification
-        emit uploadProgress(85, "Oracle: Requesting flash verification...");
+        // CockpitVM bootloader protocol: Create proper protobuf FlashProgramRequest for verification
+        emit uploadProgress(85, "Device: Requesting flash verification...");
         
         FlashProgramRequest verify_req;
         verify_req.set_total_data_length(current_upload_size_); // Use tracked upload size
@@ -627,7 +627,7 @@ std::expected<void, ProtocolError> ProtocolClient::verifyFlash() {
             }
         }
         
-        // Oracle Protocol: Read FlashProgramRequest → FlashProgramResponse
+        // CockpitVM bootloader protocol: Read FlashProgramRequest → FlashProgramResponse
         auto verify_response = frame_parser_->parseFrameWithRetry(3);
         if (!verify_response.has_value()) {
             qCWarning(canopyProtocol) << "No verification response from device:" << verify_response.error().message;
@@ -641,9 +641,9 @@ std::expected<void, ProtocolError> ProtocolClient::verifyFlash() {
             if (bootloader_resp.ParseFromString(response_data)) {
                 if (bootloader_resp.has_flash_result()) {
                     const auto& flash_result = bootloader_resp.flash_result();
-                    qCInfo(canopyProtocol) << "Oracle: Flash verification completed:" 
+                    qCInfo(canopyProtocol) << "Device: Flash verification completed:" 
                                           << flash_result.bytes_programmed() << "bytes programmed";
-                    qCInfo(canopyProtocol) << "Oracle: Actual data length:" 
+                    qCInfo(canopyProtocol) << "Device: Actual data length:" 
                                           << flash_result.actual_data_length() << "bytes";
                     
                     // Capture protocol event for diagnostic analysis
@@ -656,10 +656,10 @@ std::expected<void, ProtocolError> ProtocolClient::verifyFlash() {
                         });
                     }
                 } else {
-                    qCWarning(canopyProtocol) << "Oracle: Unexpected response type for verification phase";
+                    qCWarning(canopyProtocol) << "Device: Unexpected response type for verification phase";
                 }
             } else {
-                qCWarning(canopyProtocol) << "Oracle: Failed to parse verification response protobuf";
+                qCWarning(canopyProtocol) << "Device: Failed to parse verification response protobuf";
             }
         }
         
@@ -671,9 +671,9 @@ std::expected<void, ProtocolError> ProtocolClient::verifyFlash() {
             });
         }
         
-        emit uploadProgress(98, "Oracle: Flash verification complete");
+        emit uploadProgress(98, "Device: Flash verification complete");
         
-        qCInfo(canopyProtocol) << "Oracle: Flash verification completed successfully";
+        qCInfo(canopyProtocol) << "Device: Flash verification completed successfully";
         return {};
         
     } catch (const std::exception& e) {
