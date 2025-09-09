@@ -10,27 +10,27 @@
 [![Platform](https://img.shields.io/badge/Platform-STM32G4-red.svg)](https://www.st.com/en/microcontrollers-microprocessors/stm32g4-series.html)
 [![License](https://img.shields.io/badge/License-TBD-lightgrey.svg)](#)
 
-**Professional GUI application for reliable CockpitVM firmware uploads with comprehensive diagnostics**
+**GUI application for reliable CockpitVM firmware uploads with diagnostics and device visibility**
 
 </div>
 
 ## Overview
 
-Canopy is a Qt6-based desktop application that provides a robust, user-friendly interface for uploading bytecode to CockpitVM-enabled devices. Built with enterprise-grade reliability and extensibility in mind, it demonstrates modern C++ GUI development practices and embedded systems integration.
+Canopy is a Qt6-based desktop application that provides a robust, user-friendly interface for uploading bytecode to CockpitVM-enabled devices. Built with the needs of system integrators in mind, it demonstrates modern C++ GUI development practices and embedded systems integration in order to provide basic upload and verification.
 
 ### Key Technical Achievements
 
-- **Advanced UI Architecture**: Progressive disclosure design with Simple/Advanced tab structure
+- **UI Architecture**: Progressive disclosure design with Simple/Advanced tab structure
 - **Protocol Integration**: Direct reuse of validated CockpitVM Oracle libraries via symbolic linking
-- **Enhanced Diagnostics**: Real-time protocol frame capture with comprehensive error reporting  
-- **Professional Qt6 Implementation**: Resource system, custom widgets, RAII patterns
+- **Enhanced Diagnostics**: Real-time protocol frame capture with error reporting  
+- **Qt6 Implementation**: Resource system, custom widgets, RAII patterns
 - **Device Discovery**: Robust serial port enumeration with CockpitVM handshake identification
 - **Error Recovery**: Comprehensive timeout handling and user guidance systems
 
 ## Current Development Status
 
-**Phase**: CANOPY-1.4.x - Advanced Diagnostics Framework  
-**Branch**: `main` (production-ready foundation)  
+**Phase**: CANOPY-1.4.x - Diagnostics Framework  
+**Branch**: `main` (preliminary foundation)  
 **Architecture**: Validated Qt6 + C++23 with Oracle library integration
 
 ### Completed Milestones
@@ -45,41 +45,22 @@ Canopy is a Qt6-based desktop application that provides a robust, user-friendly 
 ### In Development
 
 - 🔨 **Device Information Browser**: STM32G4 hardware integration and flash readback
-- 🔨 **Background Processing**: QThread-based upload workflow with progress reporting
-- 📋 **Hardware Integration**: Enhanced CockpitVM device communication protocols
-
-## Architecture Highlights
-
-### Technical Design Decisions
-
-```cpp
-// RAII Resource Management
-class ProtocolClient {
-    std::unique_ptr<QSerialPort> serial_port_;
-    std::expected<UploadResult, ProtocolError> uploadBytecode();
-};
-
-// Progressive Disclosure UI
-class MainWindow {
-    SimpleBytecodePane* simple_pane_;    // Entry-level workflow
-    AdvancedDiagnosticPane* advanced_pane_; // Power-user features
-};
-```
+- 📋 **Hardware Integration**: Enhanced CockpitVM device bootloader protocols
 
 ### Integration Strategy
 
-- **Oracle Library Reuse**: Direct C++ integration via `../cockpit` symbolic link
+- **Protocol Library Reuse**: Direct C++ integration via submodule configuration
 - **Frame Parser Integration**: Universal parser for protocol-level debugging
 - **Qt6 Modern Practices**: Signals/slots, resource system, designer workflows
 - **Error Handling**: `std::expected` for explicit error propagation
 
-## Enhanced Bootloader Protocol V2.0
+## Enhanced Bootloader Protocol V2.0 - in-progress
 
 A significant technical contribution is the design and specification of the Enhanced Bootloader Protocol V2.0, featuring:
 
 - **A1/A2/B Session Architecture**: Clean separation of device info, flash read, and programming operations
 - **STM32G4 Hardware Integration**: 64-bit alignment, bounds checking, verification
-- **Mealy-Moore State Machine**: Deterministic protocol flow with command-descriptive states
+- **Mealy-Moore State Machine**: Deterministic flow with command-descriptive states to enhance clarity and reliability
 - **Protobuf Messaging**: Structured communication with comprehensive error recovery
 
 ## Quick Start
@@ -128,12 +109,11 @@ canopy-gui/
 
 ### GUI Architecture
 - Progressive disclosure prevents cognitive overload while maintaining power-user access
-- Qt Designer integration enables rapid UI iteration with professional polish
-- Resource system provides scalable asset management for enterprise applications
+- Qt Designer integration enables rapid UI iteration with path toward polished UI
 
 ### Embedded Systems Integration  
 - Symbolic linking enables seamless reuse of validated embedded libraries
-- Frame-level protocol capture provides unprecedented debugging visibility
+- Frame-level protocol capture provides enhanced debugging visibility
 - Hardware abstraction facilitates cross-platform device support
 
 ### Software Engineering
@@ -143,12 +123,12 @@ canopy-gui/
 
 ## Immediate Development Plans
 
-### Short Term (Q4 2025)
+### Short Term
 - Complete Device Information Browser pane implementation
 - Enhance background processing with Qt threading
-- Implement comprehensive error recovery workflows
+- Implement CockpitVM vm_bootloader enhancements
 
-### Medium Term (Q1 2026)
+### Medium Term
 - Multi-device support and batch operations
 - Advanced protocol analysis and performance metrics
 - Cross-platform deployment (Windows, macOS, Linux)
@@ -156,11 +136,11 @@ canopy-gui/
 ## Related Projects
 
 - **[CockpitVM](../cockpit/)**: Core hypervisor and Oracle testing framework
-- **[vm-bootloader](../vm-bootloader/)**: STM32G4 bootloader implementation
+- **[vm_bootloader](../vm-bootloader/)**: device bootloader implementation
 
 ## Contributing
 
-This project demonstrates production-quality embedded GUI development practices. Contributions welcome from developers interested in Qt6, embedded systems, or protocol design.
+This project demonstrates embedded GUI development practices. Contributions welcome from developers interested in Qt6, embedded systems, or protocol design.
 
 ---
 
